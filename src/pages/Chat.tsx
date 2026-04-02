@@ -1,0 +1,135 @@
+import { useState } from 'react';
+import { useAuth } from '@/contexts/AuthContext';
+import { useConversations } from '@/hooks/useConversations';
+import ChatList from '@/components/chat/ChatList';
+import ChatView from '@/components/chat/ChatView';
+import UserSearch from '@/components/chat/UserSearch';
+import { Button } from '@/components/ui/button';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { useProfile } from '@/hooks/useProfile';
+import { useTheme } from '@/contexts/ThemeContext';
+import { MessageCircle, Search, Settings, Moon, Sun, LogOut, Plus } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
+
+const Chat = () => {
+  const { signOut } = useAuth();
+  const { data: profile } = useProfile();
+  const { data: conversations } = useConversations();
+  const { theme, toggleTheme } = useTheme();
+  const [selectedConvId, setSelectedConvId] = useState<string | undefined>();
+  const [showSearch, setShowSearch] = useState(false);
+  const navigate = useNavigate();
+
+  const selectedConv = conversations?.find(c => c.id === selectedConvId);
+  const showChatView = !!selectedConvId;
+
+  return (
+    <div className="h-screen flex bg-background overflow-hidden">
+      {/* Sidebar */}
+      <motion.div
+        initial={{ x: -20, opacity: 0 }}
+        animate={{ x: 0, opacity: 1 }}
+        className={`w-full md:w-[380px] md:min-w-[380px] border-r flex flex-col bg-card ${
+          showChatView ? 'hidden md:flex' : 'flex'
+        }`}
+      >
+        {/* Sidebar Header */}
+        <div className="p-4 border-b">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
+                <MessageCircle className="w-4 h-4 text-primary-foreground" />
+              </div>
+              <h1 className="text-xl font-bold text-foreground">Ping Me</h1>
+            </div>
+            <div className="flex items-center gap-1">
+              <Button variant="ghost" size="icon" onClick={toggleTheme} className="text-muted-foreground">
+                {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+              </Button>
+              <Button variant="ghost" size="icon" onClick={() => navigate('/settings')} className="text-muted-foreground">
+                <Settings className="w-5 h-5" />
+              </Button>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              className="flex-1 justify-start text-muted-foreground h-10 rounded-full"
+              onClick={() => setShowSearch(true)}
+            >
+              <Search className="w-4 h-4 mr-2" />
+              Search users...
+            </Button>
+            <Button size="icon" className="rounded-full h-10 w-10 shrink-0" onClick={() => setShowSearch(true)}>
+              <Plus className="w-5 h-5" />
+            </Button>
+          </div>
+        </div>
+
+        {/* Chat List or Search */}
+        <div className="flex-1 relative overflow-hidden">
+          <AnimatePresence>
+            {showSearch && (
+              <UserSearch
+                onConversationCreated={(id) => {
+                  setSelectedConvId(id);
+                  setShowSearch(false);
+                }}
+                onClose={() => setShowSearch(false)}
+              />
+            )}
+          </AnimatePresence>
+          <ChatList selectedId={selectedConvId} onSelect={setSelectedConvId} />
+        </div>
+
+        {/* Profile Footer */}
+        <div className="p-3 border-t flex items-center gap-3">
+          <Avatar className="w-9 h-9">
+            <AvatarFallback className="bg-primary/20 text-primary text-xs font-semibold">
+              {profile?.display_name?.slice(0, 2).toUpperCase() || '??'}
+            </AvatarFallback>
+          </Avatar>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium text-foreground truncate">{profile?.display_name}</p>
+          </div>
+          <Button variant="ghost" size="icon" onClick={signOut} className="text-muted-foreground">
+            <LogOut className="w-4 h-4" />
+          </Button>
+        </div>
+      </motion.div>
+
+      {/* Chat View */}
+      <div className={`flex-1 ${showChatView ? 'flex' : 'hidden md:flex'}`}>
+        {selectedConvId ? (
+          <div className="flex-1">
+            <ChatView
+              conversationId={selectedConvId}
+              otherProfile={selectedConv?.otherProfile}
+              conversationType={selectedConv?.type}
+              conversationName={selectedConv?.name || undefined}
+              onBack={() => setSelectedConvId(undefined)}
+            />
+          </div>
+        ) : (
+          <div className="flex-1 flex items-center justify-center bg-muted/30">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9 }}
+              animate={{ opacity: 1, scale: 1 }}
+              className="text-center"
+            >
+              <div className="w-24 h-24 rounded-3xl bg-primary/10 flex items-center justify-center mx-auto mb-6">
+                <MessageCircle className="w-12 h-12 text-primary" />
+              </div>
+              <h2 className="text-2xl font-bold text-foreground mb-2">Ping Me</h2>
+              <p className="text-muted-foreground">Select a conversation or start a new chat</p>
+              <p className="text-sm text-muted-foreground mt-1">Messages disappear after 24 hours 🔒</p>
+            </motion.div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default Chat;
