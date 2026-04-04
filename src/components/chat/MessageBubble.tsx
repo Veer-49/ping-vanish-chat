@@ -149,6 +149,8 @@ const MessageBubble = ({ message }: MessageBubbleProps) => {
           const fileData = getFileFromStorage(message.content, isReceiver);
           console.log('Found file data:', fileData);
           if (fileData) {
+            const fileIdToMark = fileData.isReceiverCopy ? `receiver_${message.content}` : message.content;
+            
             return (
               <div className="mt-2 p-3 bg-primary/5 rounded-lg flex items-center gap-3">
                 <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center">
@@ -179,7 +181,7 @@ const MessageBubble = ({ message }: MessageBubbleProps) => {
                         a.href = fileData.data;
                         a.download = fileData.name;
                         a.click();
-                        markFileAsDownloaded(fileData.isReceiverCopy ? fileData.originalFileId : message.content);
+                        markFileAsDownloaded(fileIdToMark);
                       }}
                     >
                       <Download className="w-3 h-3 mr-1" />
