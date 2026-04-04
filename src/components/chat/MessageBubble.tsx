@@ -4,7 +4,7 @@ import { Check, CheckCheck, Eye, Clock, Download, Play, Pause, Mic } from 'lucid
 import { motion } from 'framer-motion';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { getFileFromStorage } from '@/utils/fileStorage';
+import { getFileFromStorage, markFileAsDownloaded } from '@/utils/fileStorage';
 
 interface MessageBubbleProps {
   message: any;
@@ -22,24 +22,52 @@ const MessageBubble = ({ message }: MessageBubbleProps) => {
   const minutesLeft = Math.max(0, Math.floor((secondsLeft % 3600) / 60));
 
   const renderMessageContent = () => {
+    const isReceiver = !isMine; // Receiver is the person who didn't send the message
+    
     switch (message.message_type) {
       case 'image':
         // Retrieve image from localStorage using file ID
         if (message.content.startsWith('file_')) {
-          const fileData = getFileFromStorage(message.content);
+          const fileData = getFileFromStorage(message.content, isReceiver);
           if (fileData) {
             return (
               <div className="mt-2">
+                <div className="flex items-center justify-between mb-1">
+                  <p className="text-xs text-muted-foreground">{fileData.name}</p>
+                  {!fileData.downloaded && (
+                    <span className="text-xs text-orange-600 dark:text-orange-400 flex items-center gap-1">
+                      <Clock className="w-3 h-3" />
+                      {fileData.timeRemaining.hours}h {fileData.timeRemaining.minutes}m
+                    </span>
+                  )}
+                </div>
                 <img 
                   src={fileData.data} 
                   alt={fileData.name || "Image"} 
                   className="max-w-full rounded-lg cursor-pointer hover:opacity-90 transition-opacity"
                   onClick={() => window.open(fileData.data, '_blank')}
                 />
+                {!fileData.downloaded && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="mt-2 w-full"
+                    onClick={() => {
+                      const a = document.createElement('a');
+                      a.href = fileData.data;
+                      a.download = fileData.name;
+                      a.click();
+                      markFileAsDownloaded(fileData.isReceiverCopy ? fileData.originalFileId : message.content);
+                    }}
+                  >
+                    <Download className="w-3 h-3 mr-1" />
+                    Save to Device
+                  </Button>
+                )}
               </div>
             );
           }
-          return <p className="text-muted-foreground">Image no longer available</p>;
+          return <p className="text-muted-foreground">Image expired</p>;
         } else {
           // Fallback for old messages
           return (
@@ -117,7 +145,9 @@ const MessageBubble = ({ message }: MessageBubbleProps) => {
       case 'voice':
         // Handle voice messages (recorded audio)
         if (message.content.startsWith('file_')) {
-          const fileData = getFileFromStorage(message.content);
+          console.log('Looking for voice file:', message.content, 'isReceiver:', isReceiver);
+          const fileData = getFileFromStorage(message.content, isReceiver);
+          console.log('Found file data:', fileData);
           if (fileData) {
             return (
               <div className="mt-2 p-3 bg-primary/5 rounded-lg flex items-center gap-3">
@@ -125,17 +155,42 @@ const MessageBubble = ({ message }: MessageBubbleProps) => {
                   <Mic className="w-5 h-5 text-primary" />
                 </div>
                 <div className="flex-1">
-                  <p className="text-sm font-medium text-foreground">Voice Message</p>
+                  <div className="flex items-center justify-between mb-1">
+                    <p className="text-sm font-medium text-foreground">Voice Message</p>
+                    {!fileData.downloaded && (
+                      <span className="text-xs text-orange-600 dark:text-orange-400 flex items-center gap-1">
+                        <Clock className="w-3 h-3" />
+                        {fileData.timeRemaining.hours}h {fileData.timeRemaining.minutes}m
+                      </span>
+                    )}
+                  </div>
                   <audio 
                     src={fileData.data} 
                     controls 
                     className="w-full mt-1"
                   />
+                  {!fileData.downloaded && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="mt-2 w-full"
+                      onClick={() => {
+                        const a = document.createElement('a');
+                        a.href = fileData.data;
+                        a.download = fileData.name;
+                        a.click();
+                        markFileAsDownloaded(fileData.isReceiverCopy ? fileData.originalFileId : message.content);
+                      }}
+                    >
+                      <Download className="w-3 h-3 mr-1" />
+                      Save to Device
+                    </Button>
+                  )}
                 </div>
               </div>
             );
           }
-          return <p className="text-muted-foreground">Voice message no longer available</p>;
+          return <p className="text-muted-foreground">Voice message expired</p>;
         } else {
           // Fallback for old voice messages
           return (
@@ -172,6 +227,12 @@ const MessageBubble = ({ message }: MessageBubbleProps) => {
                     <p className="text-xs text-muted-foreground">
                       {(fileData.size / 1024 / 1024).toFixed(2)} MB
                     </p>
+                    {!fileData.downloaded && (
+                      <p className="text-xs text-orange-600 dark:text-orange-400 flex items-center gap-1">
+                        <Clock className="w-3 h-3" />
+                        {fileData.timeRemaining.hours}h {fileData.timeRemaining.minutes}m remaining
+                      </p>
+                    )}
                   </div>
                   <Button
                     size="sm"
@@ -181,14 +242,16 @@ const MessageBubble = ({ message }: MessageBubbleProps) => {
                       a.href = fileData.data;
                       a.download = fileData.name;
                       a.click();
+                      markFileAsDownloaded(doc.fileId);
                     }}
                   >
-                    Download
+                    <Download className="w-3 h-3 mr-1" />
+                    {fileData.downloaded ? 'Saved' : 'Save'}
                   </Button>
                 </div>
               );
             }
-            return <p className="text-muted-foreground">Document no longer available</p>;
+            return <p className="text-muted-foreground">Document expired</p>;
           } else {
             // Old format - fallback
             return (

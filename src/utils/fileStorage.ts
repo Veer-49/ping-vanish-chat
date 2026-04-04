@@ -1,51 +1,114 @@
-// File storage utilities for permanent device storage
+// File storage utilities with 24-hour expiration
 
 export const cleanupExpiredFiles = () => {
-  // No automatic cleanup - files are stored permanently
-  // Only remove files that are corrupted or invalid
+  const now = Date.now();
+  const expirationTime = 24 * 60 * 60 * 1000; // 24 hours
+  
   Object.keys(localStorage).forEach(key => {
     if (key.startsWith('file_')) {
       try {
-        JSON.parse(localStorage.getItem(key) || '{}');
+        const fileData = JSON.parse(localStorage.getItem(key) || '{}');
+        if (fileData.timestamp && (now - fileData.timestamp) > expirationTime) {
+          localStorage.removeItem(key);
+          console.log('File expired and removed:', key);
+        }
       } catch {
-        // Remove invalid entries only
+        // Remove invalid entries
         localStorage.removeItem(key);
       }
     }
   });
 };
 
-export const getFileFromStorage = (fileId: string) => {
+export const getFileFromStorage = (fileId: string, isReceiver: boolean = false, originalFileData?: any) => {
   try {
     const fileData = localStorage.getItem(fileId);
     if (!fileData) return null;
     
     const parsed = JSON.parse(fileData);
-    return parsed; // No expiration check - files are permanent
+    const now = Date.now();
+    const expirationTime = 24 * 60 * 60 * 1000; // 24 hours
+    
+    // Check if file is expired
+    if (parsed.timestamp && (now - parsed.timestamp) > expirationTime) {
+      localStorage.removeItem(fileId);
+      console.log('File expired on access:', fileId);
+      return null;
+    }
+    
+    // If this is a receiver accessing the file for the first time, create a copy
+    if (isReceiver && !parsed.receiverCopyCreated) {
+      const receiverFileId = `file_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      const receiverFileData = {
+        ...parsed,
+        timestamp: Date.now(), // New 24-hour timer for receiver
+        downloaded: false, // Reset download status for receiver
+        isReceiverCopy: true,
+        originalFileId: fileId
+      };
+      
+      localStorage.setItem(receiverFileId, JSON.stringify(receiverFileData));
+      
+      // Mark that receiver copy has been created
+      parsed.receiverCopyCreated = true;
+      localStorage.setItem(fileId, JSON.stringify(parsed));
+      
+      console.log('Created receiver copy:', receiverFileId);
+      return receiverFileData;
+    }
+    
+    // Calculate time remaining
+    const timeRemaining = expirationTime - (now - parsed.timestamp);
+    const hoursRemaining = Math.floor(timeRemaining / (1000 * 60 * 60));
+    const minutesRemaining = Math.floor((timeRemaining % (1000 * 60 * 60)) / (1000 * 60));
+    
+    return {
+      ...parsed,
+      timeRemaining: {
+        hours: hoursRemaining,
+        minutes: minutesRemaining,
+        total: timeRemaining
+      }
+    };
   } catch {
     return null;
   }
 };
 
-export const storeFileInStorage = (file: File): string => {
-  const fileId = `file_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-  
-  const reader = new FileReader();
-  reader.onload = () => {
-    const fileData = {
-      name: file.name,
-      size: file.size,
-      type: file.type,
-      data: reader.result,
-      timestamp: Date.now(), // Keep timestamp for reference, but not for expiration
-      permanent: true // Mark as permanent storage
-    };
+export const storeFileInStorage = (file: File): Promise<string> => {
+  return new Promise((resolve) => {
+    const fileId = `file_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
     
-    localStorage.setItem(fileId, JSON.stringify(fileData));
-  };
-  reader.readAsDataURL(file);
-  
-  return fileId;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const fileData = {
+        name: file.name,
+        size: file.size,
+        type: file.type,
+        data: reader.result,
+        timestamp: Date.now(), // Used for 24-hour expiration
+        downloaded: false // Track if user has downloaded the file
+      };
+      
+      localStorage.setItem(fileId, JSON.stringify(fileData));
+      resolve(fileId);
+    };
+    reader.readAsDataURL(file);
+  });
+};
+
+export const markFileAsDownloaded = (fileId: string) => {
+  try {
+    const fileData = localStorage.getItem(fileId);
+    if (fileData) {
+      const parsed = JSON.parse(fileData);
+      parsed.downloaded = true;
+      parsed.downloadTimestamp = Date.now();
+      localStorage.setItem(fileId, JSON.stringify(parsed));
+    }
+  } catch (error) {
+    console.error('Error marking file as downloaded:', error);
+  }
 };
 
 export const deleteFileFromStorage = (fileId: string) => {
@@ -54,21 +117,36 @@ export const deleteFileFromStorage = (fileId: string) => {
 
 export const getAllStoredFiles = () => {
   const files = [];
+  const now = Date.now();
+  const expirationTime = 24 * 60 * 60 * 1000; // 24 hours
+  
   Object.keys(localStorage).forEach(key => {
     if (key.startsWith('file_')) {
       try {
         const fileData = JSON.parse(localStorage.getItem(key) || '{}');
+        
+        // Check if file is expired
+        if (fileData.timestamp && (now - fileData.timestamp) > expirationTime) {
+          localStorage.removeItem(key);
+          return;
+        }
+        
         files.push({
           id: key,
-          ...fileData
+          ...fileData,
+          timeRemaining: expirationTime - (now - fileData.timestamp)
         });
       } catch {
         // Skip invalid entries
+        localStorage.removeItem(key);
       }
     }
   });
   return files;
 };
 
-// Clean up only invalid entries on app load
+// Clean up expired files every minute
+setInterval(cleanupExpiredFiles, 60 * 1000);
+
+// Clean up expired files on app load
 cleanupExpiredFiles();

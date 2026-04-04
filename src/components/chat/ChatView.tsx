@@ -96,8 +96,8 @@ const ChatView = ({ conversationId, otherProfile: initialProfile, conversationTy
     let messageType: 'text' | 'image' | 'video' | 'audio' | 'document' | 'voice' = 'text';
 
     if (selectedFile) {
-      // Store file locally and get file ID
-      const fileId = storeFileInStorage(selectedFile);
+      // Store file locally for sender and get file ID
+      const fileId = await storeFileInStorage(selectedFile);
 
       // Only send file metadata, not the actual file data
       if (selectedFile.type.startsWith('image/')) {
@@ -119,9 +119,9 @@ const ChatView = ({ conversationId, otherProfile: initialProfile, conversationTy
         });
       }
     } else if (audioBlob) {
-      // Handle recorded audio
+      // Handle recorded audio for sender
       const audioFile = new File([audioBlob], `voice_${Date.now()}.webm`, { type: 'audio/webm' });
-      const fileId = storeFileInStorage(audioFile);
+      const fileId = await storeFileInStorage(audioFile);
       messageType = 'voice';
       content = fileId;
       setAudioBlob(null);
