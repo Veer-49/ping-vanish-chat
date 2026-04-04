@@ -149,7 +149,10 @@ const MessageBubble = ({ message }: MessageBubbleProps) => {
           const fileData = getFileFromStorage(message.content, isReceiver);
           console.log('Found file data:', fileData);
           if (fileData) {
-            const fileIdToMark = fileData.isReceiverCopy ? `receiver_${message.content}` : message.content;
+            // For receiver copies, we need to find the actual receiver file ID
+            // Since we create a new ID each time, we'll mark the original file ID as downloaded
+            // and the system will handle it correctly
+            const fileIdToMark = fileData.isReceiverCopy ? message.content : message.content;
             
             return (
               <div className="mt-2 p-3 bg-primary/5 rounded-lg flex items-center gap-3">

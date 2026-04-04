@@ -21,49 +21,31 @@ export const cleanupExpiredFiles = () => {
 };
 
 export const getFileFromStorage = (fileId: string, isReceiver: boolean = false, originalFileData?: any) => {
+  console.log('getFileFromStorage called:', { fileId, isReceiver });
+  
   try {
     const fileData = localStorage.getItem(fileId);
-    if (!fileData) return null;
+    if (!fileData) {
+      console.log('Original file not found:', fileId);
+      return null;
+    }
     
     const parsed = JSON.parse(fileData);
     const now = Date.now();
     const expirationTime = 24 * 60 * 60 * 1000; // 24 hours
     
-    // If this is a receiver accessing the file, create a copy regardless of original expiration
+    console.log('Original file data:', { 
+      name: parsed.name, 
+      timestamp: parsed.timestamp, 
+      isReceiverCopyCreated: parsed.receiverCopyCreated 
+    });
+    
+    // If this is a receiver accessing the file, always create a fresh copy
     if (isReceiver) {
-      // Check if receiver copy already exists
-      if (parsed.receiverCopyCreated) {
-        // Find the receiver copy
-        const receiverFileId = `receiver_${fileId}`;
-        const receiverFileData = localStorage.getItem(receiverFileId);
-        if (receiverFileData) {
-          const receiverParsed = JSON.parse(receiverFileData);
-          
-          // Check if receiver copy is expired
-          if (receiverParsed.timestamp && (now - receiverParsed.timestamp) > expirationTime) {
-            localStorage.removeItem(receiverFileId);
-            console.log('Receiver copy expired:', receiverFileId);
-            return null;
-          }
-          
-          // Calculate time remaining for receiver copy
-          const timeRemaining = expirationTime - (now - receiverParsed.timestamp);
-          const hoursRemaining = Math.floor(timeRemaining / (1000 * 60 * 60));
-          const minutesRemaining = Math.floor((timeRemaining % (1000 * 60 * 60)) / (1000 * 60));
-          
-          return {
-            ...receiverParsed,
-            timeRemaining: {
-              hours: hoursRemaining,
-              minutes: minutesRemaining,
-              total: timeRemaining
-            }
-          };
-        }
-      }
+      console.log('Creating receiver copy...');
       
-      // Create receiver copy with fresh data from original (even if original is expired)
-      const receiverFileId = `receiver_${fileId}`;
+      // Always create a new receiver copy with current timestamp
+      const receiverFileId = `receiver_${fileId}_${Date.now()}`;
       const receiverFileData = {
         name: parsed.name,
         size: parsed.size,
@@ -76,19 +58,14 @@ export const getFileFromStorage = (fileId: string, isReceiver: boolean = false, 
       };
       
       localStorage.setItem(receiverFileId, JSON.stringify(receiverFileData));
-      
-      // Mark that receiver copy has been created
-      parsed.receiverCopyCreated = true;
-      localStorage.setItem(fileId, JSON.stringify(parsed));
-      
       console.log('Created receiver copy:', receiverFileId);
       
-      // Calculate time remaining for new receiver copy
+      // Calculate time remaining for new receiver copy (full 24 hours)
       const timeRemaining = expirationTime;
       const hoursRemaining = 24;
       const minutesRemaining = 0;
       
-      return {
+      const result = {
         ...receiverFileData,
         timeRemaining: {
           hours: hoursRemaining,
@@ -96,20 +73,24 @@ export const getFileFromStorage = (fileId: string, isReceiver: boolean = false, 
           total: timeRemaining
         }
       };
+      
+      console.log('Returning receiver file data:', result);
+      return result;
     }
     
     // For sender, check if file is expired
     if (parsed.timestamp && (now - parsed.timestamp) > expirationTime) {
+      console.log('Sender file expired:', fileId);
       localStorage.removeItem(fileId);
-      console.log('File expired on access:', fileId);
       return null;
     }
     
-    // Calculate time remaining
+    // Calculate time remaining for sender
     const timeRemaining = expirationTime - (now - parsed.timestamp);
     const hoursRemaining = Math.floor(timeRemaining / (1000 * 60 * 60));
     const minutesRemaining = Math.floor((timeRemaining % (1000 * 60 * 60)) / (1000 * 60));
     
+    console.log('Returning sender file data');
     return {
       ...parsed,
       timeRemaining: {
@@ -118,7 +99,8 @@ export const getFileFromStorage = (fileId: string, isReceiver: boolean = false, 
         total: timeRemaining
       }
     };
-  } catch {
+  } catch (error) {
+    console.error('Error in getFileFromStorage:', error);
     return null;
   }
 };
