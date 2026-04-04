@@ -1,7 +1,10 @@
 import { useAuth } from '@/contexts/AuthContext';
 import { format, differenceInSeconds } from 'date-fns';
-import { Check, CheckCheck, Eye, Clock } from 'lucide-react';
+import { Check, CheckCheck, Eye, Clock, Download, Play, Pause, Mic } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { getFileFromStorage } from '@/utils/fileStorage';
 
 interface MessageBubbleProps {
   message: any;
@@ -9,6 +12,7 @@ interface MessageBubbleProps {
 
 const MessageBubble = ({ message }: MessageBubbleProps) => {
   const { user } = useAuth();
+  const [isPlaying, setIsPlaying] = useState(false);
   const isMine = message.sender_id === user?.id;
 
   const expiresAt = message.expires_at ? new Date(message.expires_at) : null;
@@ -16,6 +20,211 @@ const MessageBubble = ({ message }: MessageBubbleProps) => {
   const secondsLeft = expiresAt ? differenceInSeconds(expiresAt, now) : 0;
   const hoursLeft = Math.max(0, Math.floor(secondsLeft / 3600));
   const minutesLeft = Math.max(0, Math.floor((secondsLeft % 3600) / 60));
+
+  const renderMessageContent = () => {
+    switch (message.message_type) {
+      case 'image':
+        // Retrieve image from localStorage using file ID
+        if (message.content.startsWith('file_')) {
+          const fileData = getFileFromStorage(message.content);
+          if (fileData) {
+            return (
+              <div className="mt-2">
+                <img 
+                  src={fileData.data} 
+                  alt={fileData.name || "Image"} 
+                  className="max-w-full rounded-lg cursor-pointer hover:opacity-90 transition-opacity"
+                  onClick={() => window.open(fileData.data, '_blank')}
+                />
+              </div>
+            );
+          }
+          return <p className="text-muted-foreground">Image no longer available</p>;
+        } else {
+          // Fallback for old messages
+          return (
+            <div className="mt-2">
+              <img 
+                src={message.content} 
+                alt="Image" 
+                className="max-w-full rounded-lg cursor-pointer hover:opacity-90 transition-opacity"
+                onClick={() => window.open(message.content, '_blank')}
+              />
+            </div>
+          );
+        }
+      
+      case 'video':
+        // Retrieve video from localStorage using file ID
+        if (message.content.startsWith('file_')) {
+          const fileData = getFileFromStorage(message.content);
+          if (fileData) {
+            return (
+              <div className="mt-2">
+                <video 
+                  src={fileData.data} 
+                  controls 
+                  className="max-w-full rounded-lg"
+                  style={{ maxHeight: '200px' }}
+                />
+              </div>
+            );
+          }
+          return <p className="text-muted-foreground">Video no longer available</p>;
+        } else {
+          // Fallback for old messages
+          return (
+            <div className="mt-2">
+              <video 
+                src={message.content} 
+                controls 
+                className="max-w-full rounded-lg"
+                style={{ maxHeight: '200px' }}
+              />
+            </div>
+          );
+        }
+      
+      case 'audio':
+        // Retrieve audio from localStorage using file ID
+        if (message.content.startsWith('file_')) {
+          const fileData = getFileFromStorage(message.content);
+          if (fileData) {
+            return (
+              <div className="mt-2">
+                <audio 
+                  src={fileData.data} 
+                  controls 
+                  className="w-full"
+                />
+              </div>
+            );
+          }
+          return <p className="text-muted-foreground">Audio no longer available</p>;
+        } else {
+          // Fallback for old messages
+          return (
+            <div className="mt-2">
+              <audio 
+                src={message.content} 
+                controls 
+                className="w-full"
+              />
+            </div>
+          );
+        }
+      
+      case 'voice':
+        // Handle voice messages (recorded audio)
+        if (message.content.startsWith('file_')) {
+          const fileData = getFileFromStorage(message.content);
+          if (fileData) {
+            return (
+              <div className="mt-2 p-3 bg-primary/5 rounded-lg flex items-center gap-3">
+                <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center">
+                  <Mic className="w-5 h-5 text-primary" />
+                </div>
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-foreground">Voice Message</p>
+                  <audio 
+                    src={fileData.data} 
+                    controls 
+                    className="w-full mt-1"
+                  />
+                </div>
+              </div>
+            );
+          }
+          return <p className="text-muted-foreground">Voice message no longer available</p>;
+        } else {
+          // Fallback for old voice messages
+          return (
+            <div className="mt-2 p-3 bg-primary/5 rounded-lg flex items-center gap-3">
+              <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center">
+                <Mic className="w-5 h-5 text-primary" />
+              </div>
+              <div className="flex-1">
+                <p className="text-sm font-medium text-foreground">Voice Message</p>
+                <audio 
+                  src={message.content} 
+                  controls 
+                  className="w-full mt-1"
+                />
+              </div>
+            </div>
+          );
+        }
+      
+      case 'document':
+        try {
+          const doc = JSON.parse(message.content);
+          if (doc.fileId) {
+            // New format - retrieve from localStorage
+            const fileData = getFileFromStorage(doc.fileId);
+            if (fileData) {
+              return (
+                <div className="mt-2 p-3 bg-muted/50 rounded-lg flex items-center gap-3">
+                  <div className="w-10 h-10 bg-primary/10 rounded flex items-center justify-center">
+                    <Download className="w-5 h-5 text-primary" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium truncate">{fileData.name}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {(fileData.size / 1024 / 1024).toFixed(2)} MB
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      const a = document.createElement('a');
+                      a.href = fileData.data;
+                      a.download = fileData.name;
+                      a.click();
+                    }}
+                  >
+                    Download
+                  </Button>
+                </div>
+              );
+            }
+            return <p className="text-muted-foreground">Document no longer available</p>;
+          } else {
+            // Old format - fallback
+            return (
+              <div className="mt-2 p-3 bg-muted/50 rounded-lg flex items-center gap-3">
+                <div className="w-10 h-10 bg-primary/10 rounded flex items-center justify-center">
+                  <Download className="w-5 h-5 text-primary" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium truncate">{doc.name}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {(doc.size / 1024 / 1024).toFixed(2)} MB
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    const a = document.createElement('a');
+                    a.href = doc.data;
+                    a.download = doc.name;
+                    a.click();
+                  }}
+                >
+                  Download
+                </Button>
+              </div>
+            );
+          }
+        } catch {
+          return <p className="text-muted-foreground">Document unavailable</p>;
+        }
+      
+      default:
+        return <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">{message.content}</p>;
+    }
+  };
 
   const statusIcon = () => {
     switch (message.status) {
@@ -42,7 +251,7 @@ const MessageBubble = ({ message }: MessageBubbleProps) => {
             : 'bg-muted text-foreground rounded-bl-md'
         }`}
       >
-        <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">{message.content}</p>
+        {renderMessageContent()}
         <div className={`flex items-center gap-1.5 mt-1 ${isMine ? 'justify-end' : 'justify-start'}`}>
           {expiresAt && secondsLeft > 0 && !message.is_saved && (
             <span className={`text-[10px] flex items-center gap-0.5 ${isMine ? 'text-primary-foreground/60' : 'text-muted-foreground'}`}>
