@@ -1,6 +1,7 @@
 import { useAuth } from '@/contexts/AuthContext';
 import Auth from './Auth';
 import Chat from './Chat';
+import ErrorBoundary from '@/components/ErrorBoundary';
 
 const Index = () => {
   const { user, loading } = useAuth();
@@ -13,7 +14,13 @@ const Index = () => {
     );
   }
 
-  return user ? <Chat /> : <Auth />;
+  return user ? (
+    <ErrorBoundary>
+      <Chat />
+    </ErrorBoundary>
+  ) : (
+    <Auth />
+  );
 };
 
 export default Index;

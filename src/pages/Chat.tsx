@@ -14,12 +14,20 @@ import { useNavigate } from 'react-router-dom';
 
 const Chat = () => {
   const { signOut } = useAuth();
-  const { data: profile } = useProfile();
-  const { data: conversations } = useConversations();
+  const { data: profile, error: profileError } = useProfile();
+  const { data: conversations, error: conversationsError } = useConversations();
   const { theme, toggleTheme } = useTheme();
   const [selectedConvId, setSelectedConvId] = useState<string | undefined>();
   const [showSearch, setShowSearch] = useState(false);
   const navigate = useNavigate();
+
+  // Log errors for debugging
+  if (profileError) {
+    console.error('Profile error:', profileError);
+  }
+  if (conversationsError) {
+    console.error('Conversations error:', conversationsError);
+  }
 
   const selectedConv = conversations?.find(c => c.id === selectedConvId);
   const showChatView = !!selectedConvId;
@@ -38,8 +46,8 @@ const Chat = () => {
         <div className="p-4 border-b">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-                <MessageCircle className="w-4 h-4 text-primary-foreground" />
+              <div className="w-8 h-8 rounded-lg flex items-center justify-center overflow-hidden">
+                <img src="/favicon.png" alt="Ping Me" className="w-7 h-7 object-contain" />
               </div>
               <h1 className="text-xl font-bold text-foreground">Ping Me</h1>
             </div>
@@ -118,8 +126,8 @@ const Chat = () => {
               animate={{ opacity: 1, scale: 1 }}
               className="text-center"
             >
-              <div className="w-24 h-24 rounded-3xl bg-primary/10 flex items-center justify-center mx-auto mb-6">
-                <MessageCircle className="w-12 h-12 text-primary" />
+              <div className="w-24 h-24 rounded-3xl bg-primary/10 flex items-center justify-center mx-auto mb-6 overflow-hidden">
+                <img src="/favicon.png" alt="Ping Me" className="w-20 h-20 object-contain" />
               </div>
               <h2 className="text-2xl font-bold text-foreground mb-2">Ping Me</h2>
               <p className="text-muted-foreground">Select a conversation or start a new chat</p>

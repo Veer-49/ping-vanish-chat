@@ -22,25 +22,27 @@ export const useMessages = (conversationId: string | undefined) => {
     enabled: !!conversationId && !!user,
   });
 
-  // Real-time messages
-  useEffect(() => {
-    if (!conversationId || !user) return;
+  // Real-time messages - temporarily disabled
+  // useEffect(() => {
+  //   if (!conversationId || !user) return;
 
-    const channelName = `messages-${conversationId}-${Date.now()}`;
-    const channel = supabase
-      .channel(channelName)
-      .on('postgres_changes', {
-        event: 'INSERT',
-        schema: 'public',
-        table: 'messages',
-        filter: `conversation_id=eq.${conversationId}`,
-      }, () => {
-        queryClient.invalidateQueries({ queryKey: ['messages', conversationId] });
-      })
-      .subscribe();
+  //   const channelName = `messages-${conversationId}`;
+  //   const channel = supabase
+  //     .channel(channelName)
+  //     .on('postgres_changes', {
+  //       event: 'INSERT',
+  //       schema: 'public',
+  //       table: 'messages',
+  //       filter: `conversation_id=eq.${conversationId}`,
+  //     }, () => {
+  //       queryClient.invalidateQueries({ queryKey: ['messages', conversationId] });
+  //     })
+  //     .subscribe();
 
-    return () => { supabase.removeChannel(channel); };
-  }, [conversationId, user, queryClient]);
+  //   return () => { 
+  //     supabase.removeChannel(channel);
+  //   };
+  // }, [conversationId, user, queryClient]);
 
   return query;
 };

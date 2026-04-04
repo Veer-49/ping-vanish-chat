@@ -88,23 +88,25 @@ export const useConversations = () => {
     enabled: !!user,
   });
 
-  // Real-time subscription
-  useEffect(() => {
-    if (!user) return;
+  // Real-time subscription - temporarily disabled
+  // useEffect(() => {
+  //   if (!user) return;
 
-    const channelName = `conversations-changes-${user.id}-${Date.now()}`;
-    const channel = supabase
-      .channel(channelName)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => {
-        queryClient.invalidateQueries({ queryKey: ['conversations'] });
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, () => {
-        queryClient.invalidateQueries({ queryKey: ['conversations'] });
-      })
-      .subscribe();
+  //   const channelName = `conversations-changes-${user.id}`;
+  //   const channel = supabase
+  //     .channel(channelName)
+  //     .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => {
+  //       queryClient.invalidateQueries({ queryKey: ['conversations'] });
+  //     })
+  //     .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, () => {
+  //       queryClient.invalidateQueries({ queryKey: ['conversations'] });
+  //     })
+  //     .subscribe();
 
-    return () => { supabase.removeChannel(channel); };
-  }, [user, queryClient]);
+  //   return () => { 
+  //     supabase.removeChannel(channel);
+  //   };
+  // }, [user, queryClient]);
 
   return query;
 };
