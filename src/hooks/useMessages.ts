@@ -26,8 +26,9 @@ export const useMessages = (conversationId: string | undefined) => {
   useEffect(() => {
     if (!conversationId || !user) return;
 
+    const channelName = `messages-${conversationId}-${Date.now()}`;
     const channel = supabase
-      .channel(`messages-${conversationId}`)
+      .channel(channelName)
       .on('postgres_changes', {
         event: 'INSERT',
         schema: 'public',

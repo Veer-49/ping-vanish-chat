@@ -92,8 +92,9 @@ export const useConversations = () => {
   useEffect(() => {
     if (!user) return;
 
+    const channelName = `conversations-changes-${user.id}-${Date.now()}`;
     const channel = supabase
-      .channel('conversations-changes')
+      .channel(channelName)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => {
         queryClient.invalidateQueries({ queryKey: ['conversations'] });
       })
