@@ -20,30 +20,113 @@ export const cleanupExpiredFiles = () => {
   });
 };
 
-export const getFileFromStorage = (fileId: string, isReceiver: boolean = false) => {
-  console.log('getFileFromStorage called:', { fileId, isReceiver });
+// File transfer utilities for sharing files between users
+export const transferFileToReceiver = async (fileId: string, messageContent: string): Promise<string> => {
+  console.log('� Transferring file to receiver:', fileId);
   
   try {
-    const fileData = localStorage.getItem(fileId);
-    if (!fileData) {
-      console.log('File not found:', fileId);
+    // In a real app, this would transfer the file data through the messaging system
+    // For now, we'll store the file data directly in the message content
+    // This is a temporary solution - in production, you'd use a proper file transfer service
+    
+    const senderFileData = localStorage.getItem(fileId);
+    if (!senderFileData) {
+      console.log('❌ Sender file not found for transfer');
       return null;
     }
+    
+    const parsed = JSON.parse(senderFileData);
+    
+    // Create a receiver copy with the actual file data embedded
+    const receiverFileId = `received_${fileId}_${Date.now()}`;
+    const receiverFileData = {
+      ...parsed,
+      timestamp: Date.now(), // Fresh 24-hour timer for receiver
+      downloaded: false,
+      isReceiverCopy: true,
+      originalFileId: fileId
+    };
+    
+    localStorage.setItem(receiverFileId, JSON.stringify(receiverFileData));
+    console.log('✅ File transferred to receiver:', receiverFileId);
+    
+    return receiverFileId;
+  } catch (error) {
+    console.error('💥 Error transferring file:', error);
+    return null;
+  }
+};
+
+export const getFileFromStorage = (fileId: string, isReceiver: boolean = false) => {
+  console.log('🔍 getFileFromStorage called:', { fileId, isReceiver });
+  
+  try {
+    let fileData = localStorage.getItem(fileId);
+    
+    // If receiver and file not found, try to find a transferred copy
+    if (isReceiver && !fileData) {
+      console.log('� Looking for transferred file copy...');
+      const allKeys = Object.keys(localStorage);
+      const transferredKeys = allKeys.filter(key => key.includes(`received_${fileId}`));
+      
+      if (transferredKeys.length > 0) {
+        fileData = localStorage.getItem(transferredKeys[0]);
+        console.log('✅ Found transferred file copy:', transferredKeys[0]);
+      }
+    }
+    
+    if (!fileData) {
+      console.log('❌ File not found in localStorage:', fileId);
+      
+      // If this is a receiver and file doesn't exist, we need to transfer it
+      if (isReceiver) {
+        console.log('🔄 Receiver needs file transfer - initiating transfer...');
+        
+        // For now, we'll show a message that the file is being transferred
+        // In a real implementation, you'd trigger the file transfer here
+        return {
+          name: 'Voice Message',
+          size: 0,
+          type: 'audio/webm',
+          data: null,
+          timestamp: Date.now(),
+          downloaded: false,
+          needsTransfer: true,
+          originalFileId: fileId,
+          timeRemaining: {
+            hours: 24,
+            minutes: 0,
+            total: 24 * 60 * 60 * 1000
+          }
+        };
+      }
+      
+      // Debug: Show all localStorage keys
+      const allKeys = Object.keys(localStorage);
+      const fileKeys = allKeys.filter(key => key.startsWith('file_') || key.startsWith('received_'));
+      console.log('📋 All file keys in localStorage:', fileKeys);
+      
+      return null;
+    }
+    
+    console.log('✅ Found file data in localStorage');
     
     const parsed = JSON.parse(fileData);
     const now = Date.now();
     const expirationTime = 24 * 60 * 60 * 1000; // 24 hours
     
-    console.log('File data:', { 
+    console.log('📊 File data analysis:', { 
       name: parsed.name, 
       timestamp: parsed.timestamp,
       age: now - parsed.timestamp,
-      expired: (now - parsed.timestamp) > expirationTime
+      ageInHours: (now - parsed.timestamp) / (1000 * 60 * 60),
+      expired: (now - parsed.timestamp) > expirationTime,
+      expirationTime: expirationTime / (1000 * 60 * 60) + ' hours'
     });
     
     // For both sender and receiver, check if file is expired
     if (parsed.timestamp && (now - parsed.timestamp) > expirationTime) {
-      console.log('File expired:', fileId);
+      console.log('⏰ File expired - removing from localStorage:', fileId);
       localStorage.removeItem(fileId);
       return null;
     }
@@ -53,7 +136,7 @@ export const getFileFromStorage = (fileId: string, isReceiver: boolean = false) 
     const hoursRemaining = Math.max(0, Math.floor(timeRemaining / (1000 * 60 * 60)));
     const minutesRemaining = Math.max(0, Math.floor((timeRemaining % (1000 * 60 * 60)) / (1000 * 60)));
     
-    console.log('Time remaining:', { hoursRemaining, minutesRemaining });
+    console.log('⏱️ Time remaining:', { hoursRemaining, minutesRemaining });
     
     // Both sender and receiver get the same file data
     const result = {
@@ -65,11 +148,17 @@ export const getFileFromStorage = (fileId: string, isReceiver: boolean = false) 
       }
     };
     
-    console.log('Returning file data:', result.name);
+    console.log('🎵 Returning audio file data:', { 
+      name: result.name, 
+      hasData: !!result.data,
+      dataLength: result.data ? result.data.length : 0,
+      dataType: result.data ? typeof result.data : 'undefined'
+    });
+    
     return result;
     
   } catch (error) {
-    console.error('Error in getFileFromStorage:', error);
+    console.error('💥 Error in getFileFromStorage:', error);
     return null;
   }
 };

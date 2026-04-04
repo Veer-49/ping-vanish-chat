@@ -99,20 +99,46 @@ const ChatView = ({ conversationId, otherProfile: initialProfile, conversationTy
       // Store file locally for sender and get file ID
       const fileId = await storeFileInStorage(selectedFile);
 
-      // Only send file metadata, not the actual file data
+      // Get the file data to embed in message for receiver
+      const reader = new FileReader();
+      const fileBase64 = await new Promise<string>((resolve) => {
+        reader.onload = () => resolve(reader.result as string);
+        reader.readAsDataURL(selectedFile);
+      });
+
+      // Send file data embedded in message for receiver
       if (selectedFile.type.startsWith('image/')) {
         messageType = 'image';
-        content = fileId;
+        content = JSON.stringify({
+          fileId,
+          fileData: fileBase64,
+          name: selectedFile.name,
+          size: selectedFile.size,
+          type: selectedFile.type
+        });
       } else if (selectedFile.type.startsWith('video/')) {
         messageType = 'video';
-        content = fileId;
+        content = JSON.stringify({
+          fileId,
+          fileData: fileBase64,
+          name: selectedFile.name,
+          size: selectedFile.size,
+          type: selectedFile.type
+        });
       } else if (selectedFile.type.startsWith('audio/')) {
         messageType = 'audio';
-        content = fileId;
+        content = JSON.stringify({
+          fileId,
+          fileData: fileBase64,
+          name: selectedFile.name,
+          size: selectedFile.size,
+          type: selectedFile.type
+        });
       } else {
         messageType = 'document';
         content = JSON.stringify({
           fileId,
+          fileData: fileBase64,
           name: selectedFile.name,
           size: selectedFile.size,
           type: selectedFile.type
@@ -122,8 +148,22 @@ const ChatView = ({ conversationId, otherProfile: initialProfile, conversationTy
       // Handle recorded audio for sender
       const audioFile = new File([audioBlob], `voice_${Date.now()}.webm`, { type: 'audio/webm' });
       const fileId = await storeFileInStorage(audioFile);
+      
+      // Get the audio data to embed in message for receiver
+      const reader = new FileReader();
+      const audioBase64 = await new Promise<string>((resolve) => {
+        reader.onload = () => resolve(reader.result as string);
+        reader.readAsDataURL(audioBlob);
+      });
+
       messageType = 'voice';
-      content = fileId;
+      content = JSON.stringify({
+        fileId,
+        fileData: audioBase64,
+        name: audioFile.name,
+        size: audioFile.size,
+        type: audioFile.type
+      });
       setAudioBlob(null);
     }
 
