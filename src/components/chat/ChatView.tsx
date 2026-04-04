@@ -1,5 +1,8 @@
 import { useState, useRef, useEffect } from 'react';
 import { useMessages, useSendMessage, useMarkAsRead } from '@/hooks/useMessages';
+import { useAuth } from '@/contexts/AuthContext';
+import { supabase } from '@/integrations/supabase/client';
+import { useQuery } from '@tanstack/react-query';
 import MessageBubble from './MessageBubble';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -15,15 +18,42 @@ interface ChatViewProps {
   onBack?: () => void;
 }
 
-const ChatView = ({ conversationId, otherProfile, conversationType, conversationName, onBack }: ChatViewProps) => {
+const ChatView = ({ conversationId, otherProfile: initialProfile, conversationType, conversationName, onBack }: ChatViewProps) => {
   const [newMessage, setNewMessage] = useState('');
+  const { user } = useAuth();
   const { data: messages, isLoading } = useMessages(conversationId);
   const sendMessage = useSendMessage();
   const markAsRead = useMarkAsRead();
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
+  // Fetch the other user's profile if not provided
+  const { data: fetchedProfile } = useQuery({
+    queryKey: ['chat-other-profile', conversationId],
+    queryFn: async () => {
+      if (initialProfile) return initialProfile;
+      // Get participants
+      const { data: participants } = await supabase
+        .from('conversation_participants')
+        .select('user_id')
+        .eq('conversation_id', conversationId);
+      
+      const otherUserId = participants?.find(p => p.user_id !== user?.id)?.user_id;
+      if (!otherUserId) return null;
+
+      const { data } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('user_id', otherUserId)
+        .single();
+      return data;
+    },
+    enabled: !!conversationId && !!user && !initialProfile,
+  });
+
+  const otherProfile = initialProfile || fetchedProfile;
+
   const name = conversationType === 'direct'
-    ? otherProfile?.display_name || 'Unknown'
+    ? otherProfile?.display_name || 'Loading...'
     : conversationName || 'Group';
   const initials = name.slice(0, 2).toUpperCase();
 
