@@ -143,17 +143,12 @@ const MessageBubble = ({ message }: MessageBubbleProps) => {
         }
       
       case 'voice':
-        // Handle voice messages (recorded audio)
+        // Handle voice messages (recorded audio) - same for both sender and receiver
         if (message.content.startsWith('file_')) {
           console.log('Looking for voice file:', message.content, 'isReceiver:', isReceiver);
           const fileData = getFileFromStorage(message.content, isReceiver);
           console.log('Found file data:', fileData);
           if (fileData) {
-            // For receiver copies, we need to find the actual receiver file ID
-            // Since we create a new ID each time, we'll mark the original file ID as downloaded
-            // and the system will handle it correctly
-            const fileIdToMark = fileData.isReceiverCopy ? message.content : message.content;
-            
             return (
               <div className="mt-2 p-3 bg-primary/5 rounded-lg flex items-center gap-3">
                 <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center">
@@ -184,7 +179,7 @@ const MessageBubble = ({ message }: MessageBubbleProps) => {
                         a.href = fileData.data;
                         a.download = fileData.name;
                         a.click();
-                        markFileAsDownloaded(fileIdToMark);
+                        markFileAsDownloaded(message.content);
                       }}
                     >
                       <Download className="w-3 h-3 mr-1" />
