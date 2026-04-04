@@ -13,7 +13,7 @@ export const useMessages = (conversationId: string | undefined) => {
       if (!conversationId) return [];
       const { data, error } = await supabase
         .from('messages')
-        .select('*, profiles:sender_id(display_name, avatar_url)')
+        .select('*')
         .eq('conversation_id', conversationId)
         .order('created_at', { ascending: true });
       if (error) throw error;
