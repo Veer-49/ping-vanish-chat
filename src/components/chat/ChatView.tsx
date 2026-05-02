@@ -10,7 +10,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Send, ArrowLeft, Phone, Video, MoreVertical, Paperclip, Image, Mic, X, Smile } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { format, isToday, isYesterday } from 'date-fns';
-import { storeFileInStorage } from '@/utils/fileStorage';
+// File uploads now go to Supabase Storage (chat-media bucket)
 
 interface ChatViewProps {
   conversationId: string;
@@ -92,86 +92,57 @@ const ChatView = ({ conversationId, otherProfile: initialProfile, conversationTy
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newMessage.trim() && !selectedFile && !audioBlob) return;
-    
+
     let content = newMessage;
     let messageType: 'text' | 'image' | 'video' | 'audio' | 'document' | 'voice' = 'text';
 
-    if (selectedFile) {
-      // Store file locally for sender and get file ID
-      const fileId = await storeFileInStorage(selectedFile);
+    const uploadToBucket = async (file: File | Blob, fileName: string, contentType: string) => {
+      if (!user) throw new Error('Not authenticated');
+      const ext = fileName.includes('.') ? fileName.split('.').pop() : 'bin';
+      const path = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+      const { error: upErr } = await supabase.storage
+        .from('chat-media')
+        .upload(path, file, { contentType, upsert: false });
+      if (upErr) throw upErr;
+      const { data: pub } = supabase.storage.from('chat-media').getPublicUrl(path);
+      return pub.publicUrl;
+    };
 
-      // Get the file data to embed in message for receiver
-      const reader = new FileReader();
-      const fileBase64 = await new Promise<string>((resolve) => {
-        reader.onload = () => resolve(reader.result as string);
-        reader.readAsDataURL(selectedFile);
-      });
-
-      // Send file data embedded in message for receiver
-      if (selectedFile.type.startsWith('image/')) {
-        messageType = 'image';
+    try {
+      if (selectedFile) {
+        const url = await uploadToBucket(selectedFile, selectedFile.name, selectedFile.type);
+        if (selectedFile.type.startsWith('image/')) messageType = 'image';
+        else if (selectedFile.type.startsWith('video/')) messageType = 'video';
+        else if (selectedFile.type.startsWith('audio/')) messageType = 'audio';
+        else messageType = 'document';
         content = JSON.stringify({
-          fileId,
-          fileData: fileBase64,
+          url,
           name: selectedFile.name,
           size: selectedFile.size,
-          type: selectedFile.type
+          type: selectedFile.type,
+          caption: newMessage || undefined,
         });
-      } else if (selectedFile.type.startsWith('video/')) {
-        messageType = 'video';
+      } else if (audioBlob) {
+        const fileName = `voice_${Date.now()}.webm`;
+        const url = await uploadToBucket(audioBlob, fileName, 'audio/webm');
+        messageType = 'voice';
         content = JSON.stringify({
-          fileId,
-          fileData: fileBase64,
-          name: selectedFile.name,
-          size: selectedFile.size,
-          type: selectedFile.type
-        });
-      } else if (selectedFile.type.startsWith('audio/')) {
-        messageType = 'audio';
-        content = JSON.stringify({
-          fileId,
-          fileData: fileBase64,
-          name: selectedFile.name,
-          size: selectedFile.size,
-          type: selectedFile.type
-        });
-      } else {
-        messageType = 'document';
-        content = JSON.stringify({
-          fileId,
-          fileData: fileBase64,
-          name: selectedFile.name,
-          size: selectedFile.size,
-          type: selectedFile.type
+          url,
+          name: fileName,
+          size: audioBlob.size,
+          type: 'audio/webm',
         });
       }
-    } else if (audioBlob) {
-      // Handle recorded audio for sender
-      const audioFile = new File([audioBlob], `voice_${Date.now()}.webm`, { type: 'audio/webm' });
-      const fileId = await storeFileInStorage(audioFile);
-      
-      // Get the audio data to embed in message for receiver
-      const reader = new FileReader();
-      const audioBase64 = await new Promise<string>((resolve) => {
-        reader.onload = () => resolve(reader.result as string);
-        reader.readAsDataURL(audioBlob);
-      });
 
-      messageType = 'voice';
-      content = JSON.stringify({
-        fileId,
-        fileData: audioBase64,
-        name: audioFile.name,
-        size: audioFile.size,
-        type: audioFile.type
-      });
+      setNewMessage('');
+      setSelectedFile(null);
+      setFilePreview(null);
       setAudioBlob(null);
+      await sendMessage.mutateAsync({ conversationId, content, messageType });
+    } catch (err: any) {
+      console.error('Failed to send message:', err);
+      alert(`Could not send: ${err?.message || 'unknown error'}`);
     }
-
-    setNewMessage('');
-    setSelectedFile(null);
-    setFilePreview(null);
-    await sendMessage.mutateAsync({ conversationId, content, messageType });
   };
 
   const startRecording = async () => {
