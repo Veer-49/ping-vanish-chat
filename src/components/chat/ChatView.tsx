@@ -7,8 +7,9 @@ import MessageBubble from './MessageBubble';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Send, ArrowLeft, Phone, Video, MoreVertical, Paperclip, Image, Mic, X } from 'lucide-react';
+import { Send, ArrowLeft, Phone, Video, MoreVertical, Paperclip, Image, Mic, X, Smile } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { format, isToday, isYesterday } from 'date-fns';
 import { storeFileInStorage } from '@/utils/fileStorage';
 
 interface ChatViewProps {
@@ -283,22 +284,57 @@ const ChatView = ({ conversationId, otherProfile: initialProfile, conversationTy
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-4 scrollbar-hide">
+      <div className="flex-1 overflow-y-auto py-4 scrollbar-hide chat-wallpaper">
         {isLoading ? (
           <div className="flex items-center justify-center h-full">
             <div className="w-8 h-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
           </div>
         ) : messages?.length === 0 ? (
           <div className="flex items-center justify-center h-full text-muted-foreground">
-            <div className="text-center">
-              <p className="text-lg font-medium">Start the conversation</p>
-              <p className="text-sm mt-1">Messages disappear after 24 hours 🔒</p>
+            <div className="text-center bg-card/80 backdrop-blur-sm rounded-2xl px-6 py-4 shadow-sm">
+              <p className="text-base font-medium">Start the conversation</p>
+              <p className="text-xs mt-1">Messages disappear after 24 hours 🔒</p>
             </div>
           </div>
         ) : (
-          messages?.map((msg: any) => (
-            <MessageBubble key={msg.id} message={msg} />
-          ))
+          (() => {
+            const items: JSX.Element[] = [];
+            let lastDate = '';
+            (messages as any[]).forEach((msg, idx) => {
+              const created = new Date(msg.created_at);
+              const dateKey = format(created, 'yyyy-MM-dd');
+              if (dateKey !== lastDate) {
+                lastDate = dateKey;
+                const label = isToday(created)
+                  ? 'Today'
+                  : isYesterday(created)
+                  ? 'Yesterday'
+                  : format(created, 'MMMM d, yyyy');
+                items.push(
+                  <div key={`d-${dateKey}`} className="flex justify-center my-3">
+                    <span className="text-[11px] font-medium px-3 py-1 rounded-md bg-card/90 text-muted-foreground shadow-sm">
+                      {label}
+                    </span>
+                  </div>
+                );
+              }
+              const prev = (messages as any[])[idx - 1];
+              const next = (messages as any[])[idx + 1];
+              const sameAsPrev = prev && prev.sender_id === msg.sender_id &&
+                format(new Date(prev.created_at), 'yyyy-MM-dd') === dateKey;
+              const sameAsNext = next && next.sender_id === msg.sender_id &&
+                format(new Date(next.created_at), 'yyyy-MM-dd') === dateKey;
+              items.push(
+                <MessageBubble
+                  key={msg.id}
+                  message={msg}
+                  isGrouped={sameAsPrev}
+                  isLastInGroup={!sameAsNext}
+                />
+              );
+            });
+            return items;
+          })()
         )}
         <div ref={messagesEndRef} />
       </div>
