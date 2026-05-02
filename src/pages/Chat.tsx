@@ -108,9 +108,9 @@ const Chat = () => {
       </motion.div>
 
       {/* Chat View */}
-      <div className={`flex-1 ${showChatView ? 'flex' : 'hidden md:flex'}`}>
+      <div className={`flex-1 min-w-0 ${showChatView ? 'flex' : 'hidden md:flex'}`}>
         {selectedConvId ? (
-          <div className="flex-1">
+          <div className="flex-1 min-w-0">
             <ChatView
               conversationId={selectedConvId}
               otherProfile={selectedConv?.otherProfile}
