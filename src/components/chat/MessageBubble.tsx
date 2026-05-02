@@ -8,9 +8,11 @@ import { getFileFromStorage, markFileAsDownloaded } from '@/utils/fileStorage';
 
 interface MessageBubbleProps {
   message: any;
+  isGrouped?: boolean;
+  isLastInGroup?: boolean;
 }
 
-const MessageBubble = ({ message }: MessageBubbleProps) => {
+const MessageBubble = ({ message, isGrouped = false, isLastInGroup = true }: MessageBubbleProps) => {
   const { user } = useAuth();
   const [isPlaying, setIsPlaying] = useState(false);
   const isMine = message.sender_id === user?.id;
@@ -169,28 +171,32 @@ const MessageBubble = ({ message }: MessageBubbleProps) => {
       initial={{ opacity: 0, y: 10, scale: 0.95 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       transition={{ duration: 0.2 }}
-      className={`flex ${isMine ? 'justify-end' : 'justify-start'} mb-2`}
+      className={`flex ${isMine ? 'justify-end' : 'justify-start'} ${isGrouped ? 'mt-0.5' : 'mt-2'} px-2`}
     >
       <div
-        className={`max-w-[75%] rounded-2xl px-4 py-2.5 ${
+        className={`relative max-w-[65%] md:max-w-[55%] px-3 py-1.5 shadow-sm ${
           isMine
-            ? 'bg-primary text-primary-foreground rounded-br-md'
-            : 'bg-muted text-foreground rounded-bl-md'
+            ? 'bg-primary text-primary-foreground rounded-2xl ' +
+              (isLastInGroup ? 'rounded-br-sm bubble-tail-right' : '')
+            : 'bg-card text-foreground rounded-2xl ' +
+              (isLastInGroup ? 'rounded-bl-sm bubble-tail-left' : '')
         }`}
       >
-        {renderMessageContent()}
-        <div className={`flex items-center gap-1.5 mt-1 ${isMine ? 'justify-end' : 'justify-start'}`}>
-          {expiresAt && secondsLeft > 0 && !message.is_saved && (
-            <span className={`text-[10px] flex items-center gap-0.5 ${isMine ? 'text-primary-foreground/60' : 'text-muted-foreground'}`}>
-              <Clock className="w-2.5 h-2.5" />
-              {hoursLeft}h {minutesLeft}m
+        <div className="flex items-end gap-2">
+          <div className="min-w-0 flex-1">{renderMessageContent()}</div>
+          <div className={`flex items-center gap-1 shrink-0 mb-0.5 ${isMine ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>
+            <span className="text-[10px] leading-none">
+              {format(new Date(message.created_at), 'HH:mm')}
             </span>
-          )}
-          <span className={`text-[10px] ${isMine ? 'text-primary-foreground/60' : 'text-muted-foreground'}`}>
-            {format(new Date(message.created_at), 'HH:mm')}
-          </span>
-          {isMine && statusIcon()}
+            {isMine && statusIcon()}
+          </div>
         </div>
+        {expiresAt && secondsLeft > 0 && !message.is_saved && (
+          <div className={`flex items-center gap-1 mt-0.5 ${isMine ? 'justify-end text-primary-foreground/60' : 'justify-start text-muted-foreground'}`}>
+            <Clock className="w-2.5 h-2.5" />
+            <span className="text-[10px]">{hoursLeft}h {minutesLeft}m</span>
+          </div>
+        )}
       </div>
     </motion.div>
   );
