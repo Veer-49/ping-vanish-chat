@@ -1,10 +1,9 @@
 import { useAuth } from '@/contexts/AuthContext';
 import { format, differenceInSeconds } from 'date-fns';
-import { Check, CheckCheck, Eye, Clock, Download, Play, Pause, Mic } from 'lucide-react';
+import { Check, CheckCheck, Eye, Clock, Download, Mic, FileText, Film } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { getFileFromStorage, markFileAsDownloaded } from '@/utils/fileStorage';
 
 interface MessageBubbleProps {
   message: any;
@@ -25,127 +24,89 @@ const MessageBubble = ({ message, isGrouped = false, isLastInGroup = true }: Mes
     const minutesLeft = Math.max(0, Math.floor((secondsLeft % 3600) / 60));
 
   const renderMessageContent = () => {
-    const isReceiver = !isMine; // Receiver is the person who didn't send the message
-    
     try {
-      console.log('=== MESSAGE DEBUG ===');
-      console.log('Message ID:', message.id);
-      console.log('Message Type:', message.message_type);
-      console.log('Message Content:', message.content);
-      console.log('Sender ID:', message.sender_id);
-      console.log('Current User ID:', user?.id);
-      console.log('Is Mine:', isMine);
-      console.log('Is Receiver:', isReceiver);
-      console.log('===================');
-      
-      switch (message.message_type) {
-        case 'voice':
-          // Handle voice messages (recorded audio) - same for both sender and receiver
-          console.log('🎤 VOICE MESSAGE DEBUG');
-          console.log('Looking for voice file:', message.content, 'isReceiver:', isReceiver);
-          
-          let fileData = null;
-          
-          // Try to get from localStorage first (for sender)
-          if (message.content && message.content.startsWith('file_')) {
-            fileData = getFileFromStorage(message.content, isReceiver);
-          } 
-          // Try to parse as embedded file data (for receiver)
-          else if (message.content) {
-            try {
-              const parsed = JSON.parse(message.content);
-              if (parsed.fileData && isReceiver) {
-                console.log('📦 Found embedded file data for receiver');
-                
-                // Store the embedded file data in receiver's localStorage
-                const receiverFileId = `received_${parsed.fileId}_${Date.now()}`;
-                const receiverFileData = {
-                  name: parsed.name,
-                  size: parsed.size,
-                  type: parsed.type,
-                  data: parsed.fileData,
-                  timestamp: Date.now(), // Fresh 24-hour timer for receiver
-                  downloaded: false,
-                  isReceiverCopy: true,
-                  originalFileId: parsed.fileId
-                };
-                
-                localStorage.setItem(receiverFileId, JSON.stringify(receiverFileData));
-                console.log('✅ Stored embedded file data for receiver:', receiverFileId);
-                
-                // Calculate time remaining
-                const expirationTime = 24 * 60 * 60 * 1000;
-                const hoursRemaining = 24;
-                const minutesRemaining = 0;
-                
-                fileData = {
-                  ...receiverFileData,
-                  timeRemaining: {
-                    hours: hoursRemaining,
-                    minutes: minutesRemaining,
-                    total: expirationTime
-                  }
-                };
-              }
-            } catch (e) {
-              console.log('❌ Failed to parse embedded file data:', e);
-            }
-          }
-          
-          console.log('getFileFromStorage returned:', fileData ? 'SUCCESS' : 'NULL');
-          
-          if (fileData && fileData.data) {
-            console.log('✅ File data available - rendering audio player');
-            return (
-              <div className="mt-2 p-3 bg-primary/5 rounded-lg flex items-center gap-3">
-                <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center">
-                  <Mic className="w-5 h-5 text-primary" />
-                </div>
-                <div className="flex-1">
-                  <div className="flex items-center justify-between mb-1">
-                    <p className="text-sm font-medium text-foreground">Voice Message</p>
-                    {!fileData.downloaded && fileData.timeRemaining && (
-                      <span className="text-xs text-orange-600 dark:text-orange-400 flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
-                        {fileData.timeRemaining.hours}h {fileData.timeRemaining.minutes}m
-                      </span>
-                    )}
-                  </div>
-                  <audio 
-                    src={fileData.data} 
-                    controls 
-                    className="w-full mt-1"
-                  />
-                  {!fileData.downloaded && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="mt-2 w-full"
-                      onClick={() => {
-                        const a = document.createElement('a');
-                        a.href = fileData.data;
-                        a.download = fileData.name;
-                        a.click();
-                        markFileAsDownloaded(fileData.isReceiverCopy ? fileData.originalFileId : message.content);
-                      }}
-                    >
-                      <Download className="w-3 h-3 mr-1" />
-                      Save to Device
-                    </Button>
-                  )}
-                </div>
-              </div>
-            );
-          } else {
-            console.log('❌ File data is NULL or missing data - showing expired message');
-          }
-          return <p className="text-muted-foreground">Voice message expired</p>;
-        
-        default:
-          return <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">{message.content}</p>;
+      const type = message.message_type;
+
+      // Text
+      if (type === 'text' || !type) {
+        return <p className="text-sm leading-relaxed whitespace-pre-wrap break-words">{message.content}</p>;
       }
+
+      // Parse media metadata stored as JSON
+      let media: { url?: string; name?: string; size?: number; type?: string; caption?: string } = {};
+      try {
+        media = JSON.parse(message.content || '{}');
+      } catch {
+        // Legacy/invalid content — show as text
+        return <p className="text-sm text-muted-foreground italic">[Unsupported message]</p>;
+      }
+
+      if (!media.url) {
+        return <p className="text-sm text-muted-foreground italic">Attachment unavailable</p>;
+      }
+
+      const sizeLabel = media.size ? `${(media.size / 1024 / 1024).toFixed(2)} MB` : '';
+
+      if (type === 'image') {
+        return (
+          <div className="-mx-1 -mt-1">
+            <a href={media.url} target="_blank" rel="noopener noreferrer">
+              <img
+                src={media.url}
+                alt={media.name || 'image'}
+                className="rounded-lg max-w-[260px] max-h-[320px] object-cover"
+              />
+            </a>
+            {media.caption && (
+              <p className="text-sm leading-relaxed whitespace-pre-wrap break-words mt-2 px-1">{media.caption}</p>
+            )}
+          </div>
+        );
+      }
+
+      if (type === 'video') {
+        return (
+          <div className="-mx-1 -mt-1">
+            <video src={media.url} controls className="rounded-lg max-w-[280px] max-h-[320px]" />
+            {media.caption && (
+              <p className="text-sm leading-relaxed whitespace-pre-wrap break-words mt-2 px-1">{media.caption}</p>
+            )}
+          </div>
+        );
+      }
+
+      if (type === 'audio' || type === 'voice') {
+        return (
+          <div className="flex items-center gap-3 min-w-[220px]">
+            <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${isMine ? 'bg-primary-foreground/20' : 'bg-primary/10'}`}>
+              <Mic className={`w-5 h-5 ${isMine ? 'text-primary-foreground' : 'text-primary'}`} />
+            </div>
+            <audio src={media.url} controls className="w-full max-w-[220px]" />
+          </div>
+        );
+      }
+
+      // Document / other
+      return (
+        <a
+          href={media.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          download={media.name}
+          className={`flex items-center gap-3 min-w-[220px] p-2 rounded-lg ${isMine ? 'bg-primary-foreground/10 hover:bg-primary-foreground/15' : 'bg-muted hover:bg-muted/80'} transition-colors`}
+        >
+          <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${isMine ? 'bg-primary-foreground/20' : 'bg-primary/10'}`}>
+            <FileText className={`w-5 h-5 ${isMine ? 'text-primary-foreground' : 'text-primary'}`} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-medium truncate">{media.name || 'Document'}</p>
+            <p className={`text-xs ${isMine ? 'text-primary-foreground/70' : 'text-muted-foreground'}`}>{sizeLabel}</p>
+          </div>
+          <Download className={`w-4 h-4 shrink-0 ${isMine ? 'text-primary-foreground/80' : 'text-muted-foreground'}`} />
+        </a>
+      );
     } catch (error) {
-      console.error('💥 Error in renderMessageContent:', error);
+      console.error('Error in renderMessageContent:', error);
       return <p className="text-sm text-muted-foreground">Error loading message</p>;
     }
   };
