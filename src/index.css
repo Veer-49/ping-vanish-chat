@@ -119,4 +119,42 @@
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }
+
+  /* WhatsApp-like chat wallpaper */
+  .chat-wallpaper {
+    background-color: hsl(var(--muted));
+    background-image:
+      radial-gradient(hsl(var(--foreground) / 0.04) 1px, transparent 1px),
+      radial-gradient(hsl(var(--foreground) / 0.03) 1px, transparent 1px);
+    background-size: 22px 22px, 44px 44px;
+    background-position: 0 0, 11px 11px;
+  }
+  .dark .chat-wallpaper {
+    background-color: hsl(224 25% 6%);
+    background-image:
+      radial-gradient(hsl(0 0% 100% / 0.025) 1px, transparent 1px),
+      radial-gradient(hsl(0 0% 100% / 0.02) 1px, transparent 1px);
+  }
+
+  /* WhatsApp-style bubble tails */
+  .bubble-tail-right::after {
+    content: '';
+    position: absolute;
+    right: -6px;
+    bottom: 0;
+    width: 12px;
+    height: 13px;
+    background: inherit;
+    clip-path: polygon(0 0, 0 100%, 100% 100%);
+  }
+  .bubble-tail-left::after {
+    content: '';
+    position: absolute;
+    left: -6px;
+    bottom: 0;
+    width: 12px;
+    height: 13px;
+    background: inherit;
+    clip-path: polygon(100% 0, 0 100%, 100% 100%);
+  }
 }
