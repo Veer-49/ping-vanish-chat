@@ -8,9 +8,20 @@ import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { useProfile } from '@/hooks/useProfile';
 import { useTheme } from '@/contexts/ThemeContext';
-import { MessageCircle, Search, Settings, Moon, Sun, LogOut, Plus } from 'lucide-react';
+import { MessageCircle, Search, Settings, Moon, Sun, LogOut, Plus, Download } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
+import { useInstallPrompt } from '@/pwa/useInstallPrompt';
+import { requestNotificationPermission } from '@/pwa/registerSW';
+import { useEffect } from 'react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from '@/components/ui/dialog';
 
 const Chat = () => {
   const { signOut } = useAuth();
@@ -20,6 +31,11 @@ const Chat = () => {
   const [selectedConvId, setSelectedConvId] = useState<string | undefined>();
   const [showSearch, setShowSearch] = useState(false);
   const navigate = useNavigate();
+  const { canInstall, installed, promptInstall, showIOSHint, dismissIOSHint, isIOS } = useInstallPrompt();
+
+  useEffect(() => {
+    if (installed) requestNotificationPermission();
+  }, [installed]);
 
   // Log errors for debugging
   if (profileError) {
@@ -52,6 +68,18 @@ const Chat = () => {
               <h1 className="text-xl font-bold text-foreground">Ping Me</h1>
             </div>
             <div className="flex items-center gap-1">
+              {canInstall && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={promptInstall}
+                  className="text-muted-foreground"
+                  title="Install app"
+                  aria-label="Install app"
+                >
+                  <Download className="w-5 h-5" />
+                </Button>
+              )}
               <Button variant="ghost" size="icon" onClick={toggleTheme} className="text-muted-foreground">
                 {theme === 'dark' ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
               </Button>
@@ -136,6 +164,34 @@ const Chat = () => {
           </div>
         )}
       </div>
+
+      <Dialog open={showIOSHint} onOpenChange={(o) => !o && dismissIOSHint()}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Install Ping Me</DialogTitle>
+            <DialogDescription>
+              {isIOS ? (
+                <>
+                  On iPhone/iPad: tap the <strong>Share</strong> button in Safari, then choose{' '}
+                  <strong>Add to Home Screen</strong>.
+                </>
+              ) : (
+                <>
+                  Open your browser menu and choose <strong>Install app</strong> or{' '}
+                  <strong>Add to Home Screen</strong>. On Mac/Windows, look for the install icon
+                  in the address bar.
+                </>
+              )}
+              <br />
+              <br />
+              Once installed, the app updates automatically whenever you publish new changes.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button onClick={dismissIOSHint}>Got it</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
