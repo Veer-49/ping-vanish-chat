@@ -3,11 +3,39 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { formatDistanceToNow } from 'date-fns';
 import { motion } from 'framer-motion';
+import { Image as ImageIcon, Film, Mic, FileText, Music } from 'lucide-react';
 
 interface ChatListProps {
   selectedId?: string;
   onSelect: (id: string) => void;
 }
+
+const renderPreview = (msg: any) => {
+  if (!msg) return <span>No messages yet</span>;
+  const type = msg.message_type;
+  if (!type || type === 'text') return <span className="truncate">{msg.content}</span>;
+  let caption = '';
+  try {
+    const parsed = JSON.parse(msg.content || '{}');
+    caption = parsed.caption || '';
+  } catch {}
+  const map: Record<string, { icon: any; label: string }> = {
+    image: { icon: ImageIcon, label: 'Photo' },
+    video: { icon: Film, label: 'Video' },
+    voice: { icon: Mic, label: 'Voice message' },
+    audio: { icon: Music, label: 'Audio' },
+    document: { icon: FileText, label: 'Document' },
+    file: { icon: FileText, label: 'File' },
+  };
+  const entry = map[type] || { icon: FileText, label: 'Attachment' };
+  const Icon = entry.icon;
+  return (
+    <span className="flex items-center gap-1 truncate">
+      <Icon className="w-3.5 h-3.5 shrink-0" />
+      <span className="truncate">{caption || entry.label}</span>
+    </span>
+  );
+};
 
 const ChatList = ({ selectedId, onSelect }: ChatListProps) => {
   const { data: conversations, isLoading } = useConversations();
@@ -74,9 +102,9 @@ const ChatList = ({ selectedId, onSelect }: ChatListProps) => {
                 )}
               </div>
               <div className="flex items-center justify-between mt-0.5">
-                <p className="text-sm text-muted-foreground truncate">
-                  {lastMsg?.content || 'No messages yet'}
-                </p>
+                <div className="text-sm text-muted-foreground truncate flex-1 min-w-0">
+                  {renderPreview(lastMsg)}
+                </div>
                 {conv.unreadCount > 0 && (
                   <Badge className="ml-2 h-5 min-w-[20px] px-1.5 text-xs bg-primary text-primary-foreground">
                     {conv.unreadCount}
