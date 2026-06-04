@@ -50,7 +50,7 @@ export default defineConfig(({ mode }) => ({
             options: { cacheName: "html-cache" },
           },
           {
-            urlPattern: ({ url }) => url.origin === self.location.origin && /\.(?:js|css|woff2?)$/.test(url.pathname),
+            urlPattern: /\.(?:js|css|woff2?)$/,
             handler: "CacheFirst",
             options: { cacheName: "asset-cache", expiration: { maxEntries: 100 } },
           },
