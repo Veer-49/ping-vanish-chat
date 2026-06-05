@@ -49,7 +49,7 @@ const Chat = () => {
   const showChatView = !!selectedConvId;
 
   return (
-    <div className="h-screen flex bg-background overflow-hidden">
+    <div className="h-[100dvh] flex bg-background overflow-hidden">
       {/* Sidebar */}
       <motion.div
         initial={{ x: -20, opacity: 0 }}
