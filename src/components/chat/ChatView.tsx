@@ -223,7 +223,7 @@ const ChatView = ({ conversationId, otherProfile: initialProfile, conversationTy
   return (
     <div className="flex flex-col h-full bg-background">
       {/* Header */}
-      <div className="flex items-center gap-3 p-4 border-b bg-card">
+      <div className="sticky top-0 z-20 flex items-center gap-3 p-4 border-b bg-card shadow-sm">
         {onBack && (
           <Button variant="ghost" size="icon" onClick={onBack} className="md:hidden">
             <ArrowLeft className="w-5 h-5" />
