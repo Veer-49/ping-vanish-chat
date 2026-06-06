@@ -13,6 +13,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { useInstallPrompt } from '@/pwa/useInstallPrompt';
 import { requestNotificationPermission } from '@/pwa/registerSW';
+import { subscribePush } from '@/pwa/push';
 import { useEffect } from 'react';
 import {
   Dialog,
@@ -34,7 +35,13 @@ const Chat = () => {
   const { canInstall, installed, promptInstall, showIOSHint, dismissIOSHint, isIOS } = useInstallPrompt();
 
   useEffect(() => {
-    if (installed) requestNotificationPermission();
+    (async () => {
+      if (!installed) return;
+      const perm = await requestNotificationPermission();
+      if (perm === 'granted') {
+        await subscribePush();
+      }
+    })();
   }, [installed]);
 
   // Log errors for debugging
