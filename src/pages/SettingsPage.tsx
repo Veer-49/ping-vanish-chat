@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useProfile, useUpdateProfile } from '@/hooks/useProfile';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -12,6 +12,7 @@ import { ArrowLeft, Moon, Sun, Shield, Bell, MessageCircle } from 'lucide-react'
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
+import { getPushStatus, subscribePush, unsubscribePush } from '@/pwa/push';
 
 const SettingsPage = () => {
   const { data: profile } = useProfile();
@@ -22,6 +23,12 @@ const SettingsPage = () => {
 
   const [displayName, setDisplayName] = useState(profile?.display_name || '');
   const [bio, setBio] = useState(profile?.bio || '');
+  const [pushStatus, setPushStatus] = useState<'unsupported' | 'denied' | 'enabled' | 'disabled'>('disabled');
+  const [pushBusy, setPushBusy] = useState(false);
+
+  useEffect(() => {
+    getPushStatus().then(setPushStatus);
+  }, []);
 
   const handleSave = async () => {
     try {
@@ -29,6 +36,22 @@ const SettingsPage = () => {
       toast.success('Profile updated!');
     } catch {
       toast.error('Failed to update profile');
+    }
+  };
+
+  const handlePushToggle = async (checked: boolean) => {
+    setPushBusy(true);
+    try {
+      const ok = checked ? await subscribePush({ requestPermission: true }) : await unsubscribePush();
+      const next = await getPushStatus();
+      setPushStatus(next);
+      if (!ok || next === 'denied') {
+        toast.error('Notifications are blocked. Enable them in your browser/app settings.');
+      } else {
+        toast.success(checked ? 'Push notifications enabled' : 'Push notifications disabled');
+      }
+    } finally {
+      setPushBusy(false);
     }
   };
 
@@ -121,7 +144,11 @@ const SettingsPage = () => {
             <CardContent>
               <div className="flex items-center justify-between">
                 <span className="text-foreground">Push Notifications</span>
-                <Switch defaultChecked />
+                <Switch
+                  checked={pushStatus === 'enabled'}
+                  disabled={pushBusy || pushStatus === 'unsupported' || pushStatus === 'denied'}
+                  onCheckedChange={handlePushToggle}
+                />
               </div>
             </CardContent>
           </Card>

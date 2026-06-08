@@ -36,10 +36,14 @@ const Chat = () => {
 
   useEffect(() => {
     (async () => {
-      if (!installed) return;
-      const perm = await requestNotificationPermission();
-      if (perm === 'granted') {
+      if (typeof window === 'undefined' || !('Notification' in window)) return;
+      if (Notification.permission === 'granted') {
         await subscribePush();
+        return;
+      }
+      if (installed) {
+        const perm = await requestNotificationPermission();
+        if (perm === 'granted') await subscribePush();
       }
     })();
   }, [installed]);

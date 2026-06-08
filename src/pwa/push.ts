@@ -2,6 +2,8 @@ import { supabase } from "@/integrations/supabase/client";
 
 const VAPID_PUBLIC_KEY =
   "BEmnNdAdJiddk3GQL3d0WfZ-977I0feFBWpqN6K0Ftxj_RhUrX-xdwCcu2fDW2kEGuNUKpwIqanMaenkxS-Gogo";
+const PUSH_SW_PATH = "/push-sw.js";
+const PUSH_SCOPE = "/push/";
 
 function urlBase64ToUint8Array(base64String: string): BufferSource {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -21,13 +23,41 @@ function bufToBase64(buf: ArrayBuffer | null): string {
   return btoa(bin);
 }
 
-export async function subscribePush(): Promise<boolean> {
+async function waitForActivation(reg: ServiceWorkerRegistration) {
+  if (reg.active) return reg;
+  const worker = reg.installing || reg.waiting;
+  if (!worker) return reg;
+  await new Promise<void>((resolve) => {
+    if (worker.state === "activated") return resolve();
+    worker.addEventListener("statechange", () => {
+      if (worker.state === "activated") resolve();
+    });
+  });
+  return reg;
+}
+
+async function getPushRegistration() {
+  const existing = await navigator.serviceWorker.getRegistration(PUSH_SCOPE);
+  if (existing) return existing;
+  const reg = await navigator.serviceWorker.register(PUSH_SW_PATH, { scope: PUSH_SCOPE });
+  return waitForActivation(reg);
+}
+
+async function deleteSubscription(endpoint: string) {
+  await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint);
+}
+
+export async function subscribePush(options: { requestPermission?: boolean } = {}): Promise<boolean> {
   if (typeof window === "undefined") return false;
   if (!("serviceWorker" in navigator) || !("PushManager" in window)) return false;
+  if (!("Notification" in window)) return false;
+  if (Notification.permission === "default" && options.requestPermission) {
+    await Notification.requestPermission();
+  }
   if (Notification.permission !== "granted") return false;
 
   try {
-    const reg = await navigator.serviceWorker.ready;
+    const reg = await getPushRegistration();
     let sub = await reg.pushManager.getSubscription();
     if (!sub) {
       sub = await reg.pushManager.subscribe({
@@ -66,4 +96,32 @@ export async function subscribePush(): Promise<boolean> {
     console.warn("subscribePush failed", e);
     return false;
   }
+}
+
+export async function unsubscribePush(): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) return false;
+
+  try {
+    const reg = await navigator.serviceWorker.getRegistration(PUSH_SCOPE);
+    const sub = await reg?.pushManager.getSubscription();
+    if (!sub) return true;
+    await deleteSubscription(sub.endpoint);
+    await sub.unsubscribe();
+    return true;
+  } catch (e) {
+    console.warn("unsubscribePush failed", e);
+    return false;
+  }
+}
+
+export async function getPushStatus(): Promise<"unsupported" | "denied" | "enabled" | "disabled"> {
+  if (typeof window === "undefined") return "unsupported";
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+    return "unsupported";
+  }
+  if (Notification.permission === "denied") return "denied";
+  const reg = await navigator.serviceWorker.getRegistration(PUSH_SCOPE);
+  const sub = await reg?.pushManager.getSubscription();
+  return sub ? "enabled" : "disabled";
 }
