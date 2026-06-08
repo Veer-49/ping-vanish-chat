@@ -1,8 +1,10 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
 
-const upsertMock = vi.fn().mockResolvedValue({ error: null });
-const deleteEqMock = vi.fn().mockResolvedValue({ error: null });
-const getUserMock = vi.fn().mockResolvedValue({ data: { user: { id: "user-123" } } });
+const { upsertMock, deleteEqMock, getUserMock } = vi.hoisted(() => ({
+  upsertMock: vi.fn().mockResolvedValue({ error: null }),
+  deleteEqMock: vi.fn().mockResolvedValue({ error: null }),
+  getUserMock: vi.fn().mockResolvedValue({ data: { user: { id: "user-123" } } }),
+}));
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
