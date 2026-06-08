@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 
 const { upsertMock, deleteEqMock, getUserMock } = vi.hoisted(() => ({
   upsertMock: vi.fn().mockResolvedValue({ error: null }),
@@ -74,8 +74,6 @@ describe("subscribePush (web push for mobile PWAs)", () => {
     deleteEqMock.mockClear();
     getUserMock.mockClear();
   });
-  afterEach(() => vi.restoreAllMocks());
-
   it("Android Chrome: subscribes and persists endpoint+keys with UA", async () => {
     setupEnv("android");
     const ok = await subscribePush();
