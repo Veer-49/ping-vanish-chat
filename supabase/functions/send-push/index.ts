@@ -85,6 +85,7 @@ Deno.serve(async (req) => {
       icon: "/favicon.png",
       badge: "/favicon.png",
       tag: `conv-${conversation_id}`,
+      sound: "/notification.mp3",
       data: { conversation_id, url: "/" },
     });
 

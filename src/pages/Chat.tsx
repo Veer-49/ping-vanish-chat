@@ -13,7 +13,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { useInstallPrompt } from '@/pwa/useInstallPrompt';
 import { requestNotificationPermission } from '@/pwa/registerSW';
-import { subscribePush } from '@/pwa/push';
+import { subscribePush, attachPushSoundBridge } from '@/pwa/push';
 import { useEffect } from 'react';
 import { useMessageNotifications } from '@/hooks/useMessageNotifications';
 import {
@@ -39,6 +39,7 @@ const Chat = () => {
   useMessageNotifications(selectedConvId);
 
   useEffect(() => {
+    attachPushSoundBridge();
     (async () => {
       if (typeof window === 'undefined' || !('Notification' in window)) return;
       if (Notification.permission === 'granted') {
