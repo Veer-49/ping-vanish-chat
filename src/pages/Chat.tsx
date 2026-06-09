@@ -15,6 +15,7 @@ import { useInstallPrompt } from '@/pwa/useInstallPrompt';
 import { requestNotificationPermission } from '@/pwa/registerSW';
 import { subscribePush } from '@/pwa/push';
 import { useEffect } from 'react';
+import { useMessageNotifications } from '@/hooks/useMessageNotifications';
 import {
   Dialog,
   DialogContent,
@@ -33,6 +34,9 @@ const Chat = () => {
   const [showSearch, setShowSearch] = useState(false);
   const navigate = useNavigate();
   const { canInstall, installed, promptInstall, showIOSHint, dismissIOSHint, isIOS } = useInstallPrompt();
+
+  // Foreground in-app notifications for new messages
+  useMessageNotifications(selectedConvId);
 
   useEffect(() => {
     (async () => {
