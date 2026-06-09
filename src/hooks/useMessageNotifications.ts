@@ -83,6 +83,20 @@ export const useMessageNotifications = (activeConversationId?: string) => {
   useEffect(() => {
     if (!user) return;
 
+    // Unlock audio on first user interaction (browsers block autoplay otherwise)
+    const unlock = () => {
+      try {
+        const Ctx = (window as any).AudioContext || (window as any).webkitAudioContext;
+        if (!Ctx) return;
+        if (!audioCtx) audioCtx = new Ctx();
+        audioCtx?.resume().catch(() => {});
+      } catch {}
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+
     const channel = supabase
       .channel(`global-messages-${user.id}`)
       .on(
