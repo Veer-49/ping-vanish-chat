@@ -43,6 +43,32 @@ async function getPushRegistration() {
   return waitForActivation(reg);
 }
 
+let soundListenerAttached = false;
+
+export function attachPushSoundBridge() {
+  if (typeof window === "undefined") return;
+  if (soundListenerAttached) return;
+  if (!("serviceWorker" in navigator)) return;
+  soundListenerAttached = true;
+  navigator.serviceWorker.addEventListener("message", (event) => {
+    const data = event.data;
+    if (!data || data.type !== "PLAY_NOTIFICATION_SOUND") return;
+    try {
+      const url = data.url || "/notification.mp3";
+      const audio = new Audio(url);
+      audio.preload = "auto";
+      const p = audio.play();
+      if (p && typeof p.catch === "function") {
+        p.catch(() => {
+          // Autoplay blocked or unsupported — OS notification sound is the fallback.
+        });
+      }
+    } catch {
+      // ignore — rely on OS notification sound
+    }
+  });
+}
+
 async function deleteSubscription(endpoint: string) {
   await supabase.from("push_subscriptions").delete().eq("endpoint", endpoint);
 }
