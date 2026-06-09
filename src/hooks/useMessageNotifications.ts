@@ -17,6 +17,55 @@ function previewFor(type: string | null, content: string | null): string {
   return labels[type] || 'New message';
 }
 
+let audioCtx: AudioContext | null = null;
+function playNotificationSound() {
+  try {
+    const Ctx = (window as any).AudioContext || (window as any).webkitAudioContext;
+    if (!Ctx) return;
+    if (!audioCtx) audioCtx = new Ctx();
+    const ctx = audioCtx!;
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+    const now = ctx.currentTime;
+    const tones = [880, 1320];
+    tones.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      const start = now + i * 0.18;
+      const end = start + 0.16;
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(0.25, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, end);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(start);
+      osc.stop(end + 0.02);
+    });
+  } catch {}
+}
+
+async function showSystemNotification(title: string, body: string, tag?: string) {
+  try {
+    if (typeof Notification === 'undefined') return;
+    if (Notification.permission !== 'granted') return;
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) {
+        await reg.showNotification(title, {
+          body,
+          tag: tag || 'ping-me-msg',
+          icon: '/icon-192.png',
+          badge: '/favicon.png',
+          renotify: true,
+          vibrate: [120, 60, 120],
+        } as NotificationOptions);
+        return;
+      }
+    }
+    new Notification(title, { body, tag: tag || 'ping-me-msg', icon: '/icon-192.png' });
+  } catch {}
+}
+
 /**
  * Global subscription: shows an in-app toast for any incoming message
  * (from any conversation the user belongs to) while the app is foregrounded.
@@ -33,6 +82,20 @@ export const useMessageNotifications = (activeConversationId?: string) => {
 
   useEffect(() => {
     if (!user) return;
+
+    // Unlock audio on first user interaction (browsers block autoplay otherwise)
+    const unlock = () => {
+      try {
+        const Ctx = (window as any).AudioContext || (window as any).webkitAudioContext;
+        if (!Ctx) return;
+        if (!audioCtx) audioCtx = new Ctx();
+        audioCtx?.resume().catch(() => {});
+      } catch {}
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
 
     const channel = supabase
       .channel(`global-messages-${user.id}`)
@@ -75,7 +138,9 @@ export const useMessageNotifications = (activeConversationId?: string) => {
             duration: 5000,
           });
 
-          // Audible/vibration nudge if available
+          // Sound + system pop-up notification
+          playNotificationSound();
+          showSystemNotification(title, body, msg.conversation_id);
           try {
             if ('vibrate' in navigator) navigator.vibrate?.([120, 60, 120]);
           } catch {}
