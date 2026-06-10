@@ -4,6 +4,7 @@ const VAPID_PUBLIC_KEY =
   "BEmnNdAdJiddk3GQL3d0WfZ-977I0feFBWpqN6K0Ftxj_RhUrX-xdwCcu2fDW2kEGuNUKpwIqanMaenkxS-Gogo";
 const PUSH_SW_PATH = "/push-sw.js";
 const PUSH_SCOPE = "/push/";
+const VAPID_STORAGE_KEY = "ping-me:vapid-public-key";
 
 function urlBase64ToUint8Array(base64String: string): BufferSource {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -41,6 +42,42 @@ async function getPushRegistration() {
   if (existing) return existing;
   const reg = await navigator.serviceWorker.register(PUSH_SW_PATH, { scope: PUSH_SCOPE });
   return waitForActivation(reg);
+}
+
+function extractAppServerKey(subscription: PushSubscription): string {
+  const json = subscription.toJSON() as PushSubscriptionJSON & {
+    options?: { applicationServerKey?: string | null };
+  };
+  const key = json.options?.applicationServerKey;
+  if (key) return key.replace(/=/g, "");
+  return "";
+}
+
+function shouldReplaceSubscription(subscription: PushSubscription): boolean {
+  const expectedKey = VAPID_PUBLIC_KEY.replace(/=/g, "");
+  const currentKey = extractAppServerKey(subscription);
+  if (currentKey && currentKey !== expectedKey) return true;
+  try {
+    const storedKey = window.localStorage.getItem(VAPID_STORAGE_KEY);
+    const isAppleEndpoint = subscription.endpoint.includes("web.push.apple.com");
+    return (!currentKey && isAppleEndpoint && storedKey !== expectedKey) || (!!storedKey && storedKey !== expectedKey);
+  } catch {
+    return false;
+  }
+}
+
+async function ensureCurrentSubscription(reg: ServiceWorkerRegistration) {
+  const existing = await reg.pushManager.getSubscription();
+  if (existing) {
+    if (!shouldReplaceSubscription(existing)) return existing;
+    await deleteSubscription(existing.endpoint);
+    await existing.unsubscribe();
+  }
+
+  return reg.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+  });
 }
 
 let soundListenerAttached = false;
@@ -84,13 +121,7 @@ export async function subscribePush(options: { requestPermission?: boolean } = {
 
   try {
     const reg = await getPushRegistration();
-    let sub = await reg.pushManager.getSubscription();
-    if (!sub) {
-      sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
-      });
-    }
+    const sub = await ensureCurrentSubscription(reg);
 
     const { data: userData } = await supabase.auth.getUser();
     const user = userData?.user;
@@ -116,6 +147,11 @@ export async function subscribePush(options: { requestPermission?: boolean } = {
     if (error) {
       console.warn("save push sub failed", error);
       return false;
+    }
+    try {
+      window.localStorage.setItem(VAPID_STORAGE_KEY, VAPID_PUBLIC_KEY.replace(/=/g, ""));
+    } catch {
+      // ignore storage failures; push still works for this session
     }
     return true;
   } catch (e) {

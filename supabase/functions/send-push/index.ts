@@ -29,6 +29,12 @@ function previewFor(type: string, content: string | null): string {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
 
+  if (req.method === "GET") {
+    return new Response(JSON.stringify({ publicKey: VAPID_PUBLIC }), {
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+
   try {
     const { conversation_id, sender_id, content, message_type } = await req.json();
     if (!conversation_id || !sender_id) {
@@ -101,7 +107,10 @@ Deno.serve(async (req) => {
           sent++;
         } catch (err: any) {
           const code = err?.statusCode;
-          if (code === 404 || code === 410) staleIds.push(s.id);
+          const reason = typeof err?.body === "string" ? err.body : "";
+          if (code === 404 || code === 410 || (code === 403 && reason.includes("BadJwtToken"))) {
+            staleIds.push(s.id);
+          }
           console.error("push failed", code, err?.body || err?.message);
         }
       }),
