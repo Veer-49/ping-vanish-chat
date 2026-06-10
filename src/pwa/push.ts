@@ -43,6 +43,31 @@ async function getPushRegistration() {
   return waitForActivation(reg);
 }
 
+function extractAppServerKey(subscription: PushSubscription): string {
+  const json = subscription.toJSON() as PushSubscriptionJSON & {
+    options?: { applicationServerKey?: string | null };
+  };
+  const key = json.options?.applicationServerKey;
+  if (key) return key.replace(/=/g, "");
+  return "";
+}
+
+async function ensureCurrentSubscription(reg: ServiceWorkerRegistration) {
+  const expectedKey = VAPID_PUBLIC_KEY.replace(/=/g, "");
+  const existing = await reg.pushManager.getSubscription();
+  if (existing) {
+    const currentKey = extractAppServerKey(existing);
+    if (!currentKey || currentKey === expectedKey) return existing;
+    await deleteSubscription(existing.endpoint);
+    await existing.unsubscribe();
+  }
+
+  return reg.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
+  });
+}
+
 let soundListenerAttached = false;
 
 export function attachPushSoundBridge() {
@@ -84,13 +109,7 @@ export async function subscribePush(options: { requestPermission?: boolean } = {
 
   try {
     const reg = await getPushRegistration();
-    let sub = await reg.pushManager.getSubscription();
-    if (!sub) {
-      sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
-      });
-    }
+    const sub = await ensureCurrentSubscription(reg);
 
     const { data: userData } = await supabase.auth.getUser();
     const user = userData?.user;
