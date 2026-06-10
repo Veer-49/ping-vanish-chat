@@ -63,7 +63,7 @@ describe("push-sw: push event", () => {
     expect(opts.body).toBe("hey");
     expect(opts.tag).toBe("conv-1");
     expect(opts.renotify).toBe(true);
-    expect(opts.data).toEqual({ conversation_id: "c-1", url: "/" });
+    expect(opts.data).toEqual({ conversation_id: "c-1", url: "/", sound: "/notification.mp3" });
   });
 
   it("falls back to 'Ping Me' title for malformed payloads (iOS edge case)", async () => {
