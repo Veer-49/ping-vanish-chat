@@ -4,6 +4,7 @@ const VAPID_PUBLIC_KEY =
   "BEmnNdAdJiddk3GQL3d0WfZ-977I0feFBWpqN6K0Ftxj_RhUrX-xdwCcu2fDW2kEGuNUKpwIqanMaenkxS-Gogo";
 const PUSH_SW_PATH = "/push-sw.js";
 const PUSH_SCOPE = "/push/";
+const VAPID_STORAGE_KEY = "ping-me:vapid-public-key";
 
 function urlBase64ToUint8Array(base64String: string): BufferSource {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -52,12 +53,23 @@ function extractAppServerKey(subscription: PushSubscription): string {
   return "";
 }
 
-async function ensureCurrentSubscription(reg: ServiceWorkerRegistration) {
+function shouldReplaceSubscription(subscription: PushSubscription): boolean {
   const expectedKey = VAPID_PUBLIC_KEY.replace(/=/g, "");
+  const currentKey = extractAppServerKey(subscription);
+  if (currentKey && currentKey !== expectedKey) return true;
+  try {
+    const storedKey = window.localStorage.getItem(VAPID_STORAGE_KEY);
+    const isAppleEndpoint = subscription.endpoint.includes("web.push.apple.com");
+    return (!currentKey && isAppleEndpoint && storedKey !== expectedKey) || (!!storedKey && storedKey !== expectedKey);
+  } catch {
+    return false;
+  }
+}
+
+async function ensureCurrentSubscription(reg: ServiceWorkerRegistration) {
   const existing = await reg.pushManager.getSubscription();
   if (existing) {
-    const currentKey = extractAppServerKey(existing);
-    if (!currentKey || currentKey === expectedKey) return existing;
+    if (!shouldReplaceSubscription(existing)) return existing;
     await deleteSubscription(existing.endpoint);
     await existing.unsubscribe();
   }
@@ -135,6 +147,11 @@ export async function subscribePush(options: { requestPermission?: boolean } = {
     if (error) {
       console.warn("save push sub failed", error);
       return false;
+    }
+    try {
+      window.localStorage.setItem(VAPID_STORAGE_KEY, VAPID_PUBLIC_KEY.replace(/=/g, ""));
+    } catch {
+      // ignore storage failures; push still works for this session
     }
     return true;
   } catch (e) {
