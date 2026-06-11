@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useProfile, useUpdateProfile } from '@/hooks/useProfile';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useAuth } from '@/contexts/AuthContext';
@@ -12,6 +12,7 @@ import { ArrowLeft, Moon, Sun, Shield, Bell, MessageCircle } from 'lucide-react'
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
+import { requestNotificationPermission, isNotificationSupported, isIOS } from '@/utils/notifications';
 
 const SettingsPage = () => {
   const { data: profile } = useProfile();
@@ -22,6 +23,46 @@ const SettingsPage = () => {
 
   const [displayName, setDisplayName] = useState(profile?.display_name || '');
   const [bio, setBio] = useState(profile?.bio || '');
+  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+
+  useEffect(() => {
+    if (isNotificationSupported()) {
+      setNotificationsEnabled(Notification.permission === 'granted');
+    }
+  }, []);
+
+  const handleNotificationToggle = async (checked: boolean) => {
+    if (!isNotificationSupported()) {
+      toast.error('Notifications are not supported on this device');
+      if (isIOS()) {
+        toast.info('iOS 16.4+ is required for web notifications');
+      }
+      return;
+    }
+
+    setIsLoading(true);
+    try {
+      if (checked) {
+        const permission = await requestNotificationPermission();
+        if (permission === 'granted') {
+          setNotificationsEnabled(true);
+          toast.success('Notifications enabled!');
+        } else {
+          setNotificationsEnabled(false);
+          toast.error('Notification permission denied');
+        }
+      } else {
+        setNotificationsEnabled(false);
+        toast.info('Notifications disabled');
+      }
+    } catch (error) {
+      console.error('Failed to toggle notifications:', error);
+      toast.error('Failed to update notification settings');
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
   const handleSave = async () => {
     try {
@@ -118,10 +159,21 @@ const SettingsPage = () => {
                 <Bell className="w-5 h-5 text-primary" /> Notifications
               </CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-4">
               <div className="flex items-center justify-between">
-                <span className="text-foreground">Push Notifications</span>
-                <Switch defaultChecked />
+                <div className="flex-1">
+                  <span className="text-foreground">Push Notifications</span>
+                  {!isNotificationSupported() && (
+                    <p className="text-xs text-muted-foreground mt-1">
+                      {isIOS() ? 'iOS 16.4+ required for notifications' : 'Not supported on this device'}
+                    </p>
+                  )}
+                </div>
+                <Switch
+                  checked={notificationsEnabled}
+                  onCheckedChange={handleNotificationToggle}
+                  disabled={!isNotificationSupported() || isLoading}
+                />
               </div>
             </CardContent>
           </Card>
