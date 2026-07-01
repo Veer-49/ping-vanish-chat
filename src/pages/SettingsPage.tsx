@@ -12,13 +12,20 @@ import { ArrowLeft, Moon, Sun, Shield, Bell, MessageCircle } from 'lucide-react'
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { motion } from 'framer-motion';
-import { requestNotificationPermission, isNotificationSupported, isIOS } from '@/utils/notifications';
+import {
+  disablePushSubscription,
+  ensurePushSubscription,
+  isIOS,
+  isNotificationSupported,
+  isStandalonePWA,
+  requestNotificationPermission,
+} from '@/utils/notifications';
 
 const SettingsPage = () => {
   const { data: profile } = useProfile();
   const updateProfile = useUpdateProfile();
   const { theme, toggleTheme } = useTheme();
-  const { signOut } = useAuth();
+  const { signOut, user } = useAuth();
   const navigate = useNavigate();
 
   const [displayName, setDisplayName] = useState(profile?.display_name || '');
@@ -46,13 +53,20 @@ const SettingsPage = () => {
       if (checked) {
         const permission = await requestNotificationPermission();
         if (permission === 'granted') {
+          if (isIOS() && !isStandalonePWA()) {
+            toast.info('On iPhone, open Ping Me from the Home Screen app icon to receive push notifications.');
+          }
+          if (user) {
+            await ensurePushSubscription(user.id);
+          }
           setNotificationsEnabled(true);
-          toast.success('Notifications enabled!');
+          toast.success('Notifications enabled for this device!');
         } else {
           setNotificationsEnabled(false);
           toast.error('Notification permission denied');
         }
       } else {
+        await disablePushSubscription();
         setNotificationsEnabled(false);
         toast.info('Notifications disabled');
       }
