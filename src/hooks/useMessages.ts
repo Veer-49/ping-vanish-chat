@@ -22,27 +22,51 @@ export const useMessages = (conversationId: string | undefined) => {
     enabled: !!conversationId && !!user,
   });
 
-  // Real-time messages - temporarily disabled
-  // useEffect(() => {
-  //   if (!conversationId || !user) return;
+  // Real-time messages – push new rows directly into the cache for instant delivery
+  useEffect(() => {
+    if (!conversationId || !user) return;
 
-  //   const channelName = `messages-${conversationId}`;
-  //   const channel = supabase
-  //     .channel(channelName)
-  //     .on('postgres_changes', {
-  //       event: 'INSERT',
-  //       schema: 'public',
-  //       table: 'messages',
-  //       filter: `conversation_id=eq.${conversationId}`,
-  //     }, () => {
-  //       queryClient.invalidateQueries({ queryKey: ['messages', conversationId] });
-  //     })
-  //     .subscribe();
+    const channelName = `messages-${conversationId}-${Date.now()}`;
+    const channel = supabase
+      .channel(channelName)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'messages',
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        (payload) => {
+          const newMsg = payload.new as any;
+          queryClient.setQueryData(['messages', conversationId], (old: any[] = []) => {
+            if (old.some((m) => m.id === newMsg.id)) return old;
+            return [...old, newMsg];
+          });
+          queryClient.invalidateQueries({ queryKey: ['conversations'] });
+        }
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'messages',
+          filter: `conversation_id=eq.${conversationId}`,
+        },
+        (payload) => {
+          const updated = payload.new as any;
+          queryClient.setQueryData(['messages', conversationId], (old: any[] = []) =>
+            old.map((m) => (m.id === updated.id ? updated : m))
+          );
+        }
+      )
+      .subscribe();
 
-  //   return () => { 
-  //     supabase.removeChannel(channel);
-  //   };
-  // }, [conversationId, user, queryClient]);
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [conversationId, user, queryClient]);
 
   return query;
 };
@@ -71,17 +95,46 @@ export const useSendMessage = () => {
         .single();
       if (error) throw error;
 
-      // Update conversation updated_at
-      await supabase
+      // Update conversation updated_at (fire and forget – don't block send)
+      supabase
         .from('conversations')
         .update({ updated_at: new Date().toISOString() })
-        .eq('id', conversationId);
+        .eq('id', conversationId)
+        .then(() => {});
 
       return data;
     },
-    onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['messages', data.conversation_id] });
+    onMutate: async ({ conversationId, content, messageType = 'text' }) => {
+      // Optimistic insert so the sender sees the message instantly
+      const optimistic = {
+        id: `optimistic-${Date.now()}`,
+        conversation_id: conversationId,
+        sender_id: user?.id,
+        content,
+        message_type: messageType,
+        created_at: new Date().toISOString(),
+        expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+        _optimistic: true,
+      };
+      queryClient.setQueryData(['messages', conversationId], (old: any[] = []) => [
+        ...old,
+        optimistic,
+      ]);
+      return { optimisticId: optimistic.id };
+    },
+    onSuccess: (data, _vars, ctx) => {
+      // Replace optimistic row with the real one (realtime may also arrive; dedup by id)
+      queryClient.setQueryData(['messages', data.conversation_id], (old: any[] = []) => {
+        const withoutOptimistic = old.filter((m) => m.id !== ctx?.optimisticId);
+        if (withoutOptimistic.some((m) => m.id === data.id)) return withoutOptimistic;
+        return [...withoutOptimistic, data];
+      });
       queryClient.invalidateQueries({ queryKey: ['conversations'] });
+    },
+    onError: (_err, vars, ctx) => {
+      queryClient.setQueryData(['messages', vars.conversationId], (old: any[] = []) =>
+        old.filter((m) => m.id !== ctx?.optimisticId)
+      );
     },
   });
 };
