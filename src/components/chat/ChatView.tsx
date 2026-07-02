@@ -249,9 +249,9 @@ const ChatView = ({ conversationId, otherProfile: initialProfile, conversationTy
   };
 
   return (
-    <div className="flex flex-col h-full bg-background">
+    <div className="flex flex-col h-full min-h-0 bg-background">
       {/* Header */}
-      <div className="flex items-center gap-3 p-4 border-b bg-card">
+      <div className="flex items-center gap-3 p-4 border-b bg-card shrink-0">
         {onBack && (
           <Button variant="ghost" size="icon" onClick={onBack} className="md:hidden">
             <ArrowLeft className="w-5 h-5" />
@@ -283,7 +283,7 @@ const ChatView = ({ conversationId, otherProfile: initialProfile, conversationTy
       </div>
 
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto p-4 scrollbar-hide">
+      <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 scrollbar-hide">
         {isLoading ? (
           <div className="flex items-center justify-center h-full">
             <div className="w-8 h-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
@@ -306,7 +306,7 @@ const ChatView = ({ conversationId, otherProfile: initialProfile, conversationTy
       {/* Input */}
       <motion.form
         onSubmit={handleSend}
-        className="flex flex-col p-4 border-t bg-card"
+        className="flex flex-col p-4 border-t bg-card shrink-0"
         initial={{ y: 20, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
       >
