@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useConversations } from '@/hooks/useConversations';
 import ChatList from '@/components/chat/ChatList';
@@ -21,6 +21,24 @@ const Chat = () => {
   const [showSearch, setShowSearch] = useState(false);
   const navigate = useNavigate();
 
+  // Handle mobile keyboard: shrink container to visualViewport height so
+  // the chat header stays fixed and only the message list gets smaller.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const setHeight = () => {
+      document.documentElement.style.setProperty('--app-h', `${vv.height}px`);
+    };
+    setHeight();
+    vv.addEventListener('resize', setHeight);
+    vv.addEventListener('scroll', setHeight);
+    return () => {
+      vv.removeEventListener('resize', setHeight);
+      vv.removeEventListener('scroll', setHeight);
+      document.documentElement.style.removeProperty('--app-h');
+    };
+  }, []);
+
   // Log errors for debugging
   if (profileError) {
     console.error('Profile error:', profileError);
@@ -33,7 +51,10 @@ const Chat = () => {
   const showChatView = !!selectedConvId;
 
   return (
-    <div className="h-[100dvh] flex bg-background overflow-hidden fixed inset-0">
+    <div
+      className="flex bg-background overflow-hidden fixed inset-0"
+      style={{ height: 'var(--app-h, 100dvh)' }}
+    >
       {/* Sidebar */}
       <motion.div
         initial={{ x: -20, opacity: 0 }}
