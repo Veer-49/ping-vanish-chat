@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { useProfile } from '@/hooks/useProfile';
 import { useTheme } from '@/contexts/ThemeContext';
-import { MessageCircle, Search, Settings, Moon, Sun, LogOut, Plus } from 'lucide-react';
+import { MessageCircle, Search, Settings, Moon, Sun, LogOut, Plus, Download } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 
@@ -78,6 +78,9 @@ const Chat = () => {
               </Button>
               <Button variant="ghost" size="icon" onClick={() => navigate('/settings')} className="text-muted-foreground">
                 <Settings className="w-5 h-5" />
+              </Button>
+              <Button variant="ghost" size="icon" onClick={() => window.open('https://ping-me-babe.vercel.app', '_blank')} className="text-muted-foreground" title="Download App">
+                <Download className="w-5 h-5" />
               </Button>
             </div>
           </div>

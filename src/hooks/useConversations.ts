@@ -92,22 +92,46 @@ export const useConversations = () => {
   useEffect(() => {
     if (!user) return;
 
-    const channelName = `conversations-changes-${user.id}-${Date.now()}`;
-    const channel = supabase
-      .channel(channelName)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => {
-        queryClient.invalidateQueries({ queryKey: ['conversations', user.id] });
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, () => {
-        queryClient.invalidateQueries({ queryKey: ['conversations', user.id] });
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'conversation_participants' }, () => {
-        queryClient.invalidateQueries({ queryKey: ['conversations', user.id] });
-      })
-      .subscribe();
+    const channelName = `conversations-changes-${user.id}`;
+    let channel: ReturnType<typeof supabase.channel>;
+
+    try {
+      channel = supabase.channel(channelName, {
+        config: {
+          broadcast: { self: true }
+        }
+      });
+
+      channel
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => {
+          queryClient.invalidateQueries({ queryKey: ['conversations', user.id] });
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, () => {
+          queryClient.invalidateQueries({ queryKey: ['conversations', user.id] });
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'conversation_participants' }, () => {
+          queryClient.invalidateQueries({ queryKey: ['conversations', user.id] });
+        })
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') {
+            console.log('Subscribed to conversations changes');
+          } else if (status === 'CHANNEL_ERROR') {
+            console.error('Channel error:', status);
+          }
+        });
+    } catch (error) {
+      console.error('Failed to create realtime subscription:', error);
+      return;
+    }
 
     return () => {
-      supabase.removeChannel(channel);
+      try {
+        if (channel) {
+          supabase.removeChannel(channel);
+        }
+      } catch (error) {
+        console.error('Error removing channel:', error);
+      }
     };
   }, [user, queryClient]);
 
